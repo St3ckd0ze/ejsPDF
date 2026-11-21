@@ -1,0 +1,73 @@
+{
+  "name": "ejspdf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ejsPDF – Plattformübergreifende Desktop-App (Mac & Windows) zum Zusammenführen von PDFs und Belegen aus Ordnern mit späterer Beleg-Analyse.",
+  "author": "St3ckd0ze",
+  "type": "module",
+  "main": "dist-electron/main.js",
+  "browserslist": [
+    "defaults"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
+    "dev:electron": "npm run build:electron && wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
+    "build:electron": "tsc -p tsconfig.electron.json && node -e \"import('fs').then(fs => fs.writeFileSync('dist-electron/package.json', JSON.stringify({ type: 'commonjs' }, null, 2)))\"",
+    "build": "tsc --noEmit && vite build && npm run build:electron",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "preview": "vite preview",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.469.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^34.0.2",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "de.st3ckd0ze.ejspdf",
+    "productName": "ejsPDF",
+    "directories": {
+      "output": "release/${version}"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  }
+}
