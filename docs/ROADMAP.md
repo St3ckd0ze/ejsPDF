@@ -1,35 +1,64 @@
 # Roadmap – ejsPDF
 
-## Meilenstein 1: Grundgerüst & PDF-Zusammenführung (AKTUELL)
-- [x] Git-Repository & AI-Gedächtnisstruktur (`AGENTS.md`, `CLAUDE.md`, `docs/MEMORY.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`)
-- [x] Cross-Platform Electron + React + TypeScript + Vite + Tailwind Setup (Mac & Windows)
-- [x] Ordner-Auswahl (inkl. mehrfachem Hinzufügen & Drag & Drop)
-- [x] Schalter für rekursive Unterordner-Suche und Bild-Import (JPG/PNG)
-- [x] Sortierung (Dateiname, Änderungsdatum, Ordnerpfad) + manuelles Drag & Drop Umsortieren
-- [x] Zweistufige Ansicht: Dokumentenliste + aufklappbare Seiten-Thumbnails (`pdfjs-dist`)
-- [x] Einzelne Seiten an-/abwählen und um 90°/180°/270° drehen
-- [x] Große Detail-Vorschau (Lightbox mit Zoom, Rotation, Seiten-Toggle & Tastatursteuerung)
-- [x] Verlustfreies PDF-Merging (`pdf-lib`) inkl. DIN-A4-Einpassung für Fotos/Scans
-- [x] Automatische PDF-Lesezeichen (Bookmarks / Outlines) pro Quelldatei
-- [x] Nativer "Speichern unter..."-Dialog im Quellordner mit Datums-Vorschlag
-- [x] Unit-Tests für Merge-, Seitenwahl-, Rotations-, A4- und Lesezeichen-Logik
+## Vorarbeit: PDF-Grundgerüst & Repo (ABGESCHLOSSEN)
+- [x] Git-Repository, privates GitHub-Repo (`St3ckd0ze/ejsPDF`) & KI-Gedächtnisstruktur
+- [x] Cross-Platform Electron + React + TypeScript + Vite + Tailwind Setup
+- [x] PDF-Merge (`pdf-lib`), Lightbox, Einzelseitenwahl, Rotation, DIN-A4-Bildeinbettung, Bookmarks
 
-## Meilenstein 2: Beleg-Scan & Prüf-Assistent (GEPLANT)
-- [ ] Abstrakte `ReceiptAnalyzer`-Schnittstelle implementieren
-- [ ] Lokale PDF-Text- & Bildextraktion für den Analyse-Input
-- [ ] Adapter für Cloud Vision-KI (OpenAI / Gemini mit sicher hinterlegtem API-Key)
-- [ ] Adapter für lokale Analyse (Ollama / lokales OCR)
-- [ ] Batch-Scan über alle aktiven PDFs ("Alle Belege scannen") mit Fortschrittsanzeige
-- [ ] Interaktiver Single-Receipt-Prüfassistent (Step 2): Links Beleg-Ansicht, rechts erkannte Felder (Gesamtbetrag, Warengruppe/Zweck, Datum, Händler) zum Korrigieren oder Überspringen (Skip)
-- [ ] Konfigurierbare Warengruppen / Kategorien
+## Meilenstein 1: Fundament, Einstellungen, Nextcloud-Ordnerscanner, Dashboard & PDF-Werkzeug (ABGESCHLOSSEN)
+- [x] Lokale App-Einstellungen (`settingsStore.ts` inkl. `safeStorage`-verschlüsseltem API-Key & Unterschrift-PNG)
+- [x] Nextcloud-kompatible `.abrechnung_meta.json`-Persistenz (`metaStore.ts`, atomares Schreiben, SHA-256)
+- [x] Nextcloud-Ordnerscanner & Dateimanager (`workspaceService.ts`, flexibles Kostenstellen-Parsing, Ignorieren von `_Fertige_Abrechnungen/`)
+- [x] Kostenstellen-Presets 2026 & 2027 (`src/data/costCenterPresets.ts`)
+- [x] Sidebar-Layout mit **Dashboard**, **Barabrechnungen (BAAB)**, **PDF-Werkzeug** und **Einstellungen**
+- [x] Dashboard mit Status-Indikatoren (`BAAB`, `BAVO`, `Quittung`), Filtern und Modals zum Anlegen von Projekten & Jahren
+- [x] Projekt-/Jahres-Detailansicht (Dateien hinzufügen/verschieben/umbenennen/löschen, Status manuell erledigen/zurücksetzen, Jahres-Kostenstelle bearbeiten)
+- [x] KI-Verbindungstest in den Einstellungen (Gemini & OpenAI)
+- [x] Unit-Tests für Scanner, Metadaten, Presets & Dateimanagement
 
-## Meilenstein 3: Übersichtsliste & Vorlage einbinden (GEPLANT)
-- [ ] Bestehende Vorlage des Nutzers analysieren und exakt als PDF-Deckblatt-Generator nachbauen
-- [ ] Übersichtsliste (Einzelposten + Gruppensummen + Gesamtsumme) als erste Seite(n) vor das zusammengeführte PDF heften
-- [ ] Lesezeichen im PDF um Deckblatt & Direkt-Sprungmarken zu jedem Beleg erweitern
-- [ ] Optionaler Export als Excel (`.xlsx`) oder CSV
+## Meilenstein 2: Auswahl-Workflows (BAAB / BAVO / Quittung) & HEIC-Medienpipeline (ABGESCHLOSSEN)
+- [x] `heic-convert` integrieren (`.HEIC` plattformübergreifend im Speicher für Vorschau & Export konvertieren)
+- [x] Interaktive Beleg-Auswahl mit Checkboxen & Live-Summe in BAAB-Ansicht (`BaabOverviewView.tsx`)
+- [x] Startpunkte *BAVO abrechnen* und *Quittung erstellen* in Projekt-Detailansicht & Dashboard
+- [x] Vorladen bereits geprüfter Felder aus `.abrechnung_meta.json` für Quittungen (`BillingSessionView.tsx` + `updateReceiptsMeta`)
+- [x] Beleg-Schnellvorschau (`ReceiptPreviewModal.tsx`) für PDF, JPG, PNG und `.HEIC`
 
-## Meilenstein 4: Distribution & Feinschliff (GEPLANT)
-- [ ] App-Icons für macOS (`.icns`) und Windows (`.ico`) gestalten
-- [ ] GitHub Actions Workflow für automatische Mac- & Windows-Builds
-- [ ] Weitere vom Nutzer gewünschte Features einbauen
+## Meilenstein 3: Cloud-KI-Extraktion & interaktiver Review-Screen mit Drag&Drop-Stempel (ABGESCHLOSSEN)
+- [x] Cloud-Vision-Adapter (Google Gemini & OpenAI) inkl. mehrseitiger PDF-Auswertung und Offline-Fallback (`aiExtractionService.ts`, `aiClientHelper.ts`)
+- [x] Direkter KI-Batch-Scan in der BAAB-Ansicht für sofortige Live-Summe (`BaabOverviewView.tsx`)
+- [x] Split-View Review- & Sortier-Screen (Drag & Drop, Einzelseiten-Abwahl/Drehung, editierbare Felder) (`BillingSessionView.tsx`)
+- [x] Frei verschiebbarer Stempel-Kasten (Standard: oben rechts, weißer Hintergrund, Kostenstelle + Unterschrift-PNG) auf Seite 1 (`ReceiptCanvasPreview.tsx`)
+- [x] Speichern der Review-Ergebnisse & Stempelpositionen in `.abrechnung_meta.json`
+
+## Meilenstein 4: Deckblatt-Engine (PDF & `.xlsx`), Stempel-Merge & Nachbearbeitung (ABGESCHLOSSEN)
+- [x] Exakter Deckblatt-Generator nach `Barauslagen_Herbst_ Korb.xlsx` (detailliert für BAAB/BAVO, kompakt für Quittung) via Electron `printToPDF` (`coverSheetHtml.ts`, `coverSheetPdfService.ts`)
+- [x] Optionaler `.xlsx`-Export via `exceljs` inkl. `=SUM(...)`-Formel & Unterschrift-PNG (`excelExportService.ts`)
+- [x] Erweiterung der Export-Engine um Deckblatt-Voranstellung, Lesezeichen und weißen Stempelkasten auf Seite 1 jeder Rechnung (`billingExportService.ts`)
+- [x] Saubere Ausgabe in `_Fertige_Abrechnungen/` + automatisches optionales Umbenennen (`erledigt_<Datum>_<Originalname>`) + `.abrechnung_meta.json`-Update
+- [x] Gemini-404-Auto-Fallback & Live-Modellauswahl in den Einstellungen (`aiTestService.ts`, `aiExtractionService.ts`)
+- [x] Vollständige Unit-Test-Suite & Produktions-Build
+
+## Meilenstein 5: Feinschliff, Papierkorb, Jahres-Kostenstellen & PDF-Profiwerkzeug (ABGESCHLOSSEN)
+- [x] Jahresordner mit Kostenstelle (`<Jahr> - <Kostenstelle>`) bei Erstellung & Umbenennung bei KSt.-Änderung (`workspaceService.ts`, `CreateProjectModal.tsx`, `ProjectYearDetailView.tsx`)
+- [x] Gemini-Timeout-Behebung: `net.fetch`, `thinkingConfig: { thinkingBudget: 0 }` (mit 400-Fallback), `maxOutputTokens: 512` & Renderer-Komprimierung ab 450 KB (`aiExtractionService.ts`, `aiClientHelper.ts`)
+- [x] Split-View-Zoom bis 250% ohne Flex-Stauchung + breitere Vorschau-Spalte (`ReceiptCanvasPreview.tsx`, `BillingSessionView.tsx`)
+- [x] Kleinformatige Bons unskaliert auf weißes DIN A4 „aufgeklebt“ (`pageScaleMode: 'receipt'` vs. `'fit-a4'`) inkl. Umschalter im Review (`billingExportService.ts`, `ReceiptCanvasPreview.tsx`)
+- [x] Dark-Mode-Kontrast korrigiert (`brand.950` in `tailwind.config.js`)
+- [x] App-interner Papierkorb (`_Papierkorb/`, `trashService.ts`, `TrashView.tsx`, Sidebar-Badge & Metadaten-Wiederherstellung)
+- [x] Erweitertes PDF-Werkzeug: Seiten-Modus (Frei sortieren über PDFs hinweg), Leerseiten-Erkennung & Einzel-PDF-Split (`PdfToolView.tsx`, `pdfMerger.ts`, `pdfBlankDetector.ts`)
+- [x] EJS-Logo eingebettet (`src/assets/ejs-logo.png`, `build/icon.png`), App-Name `ejsPDF` & deutsches Anwendungsmenü (`main.ts`, `Sidebar.tsx`, `package.json`)
+
+## Meilenstein 6: Komfort-Workflows, Abdeckfelder, Kostenstellen-Registry & Finanz-Dashboard (ABGESCHLOSSEN)
+- [x] Stempel pro Beleg per Klick lösbar / umschaltbar (`stampEnabled` in `.abrechnung_meta.json`)
+- [x] Frei platzier-, skalier- und löschbare **Abdeckfelder (`CoverBox`)** inkl. Reinweiß, Colorpicker & Direkt-Pipette aus der Belegvorschau (`ReceiptCanvasPreview.tsx`, `billingExportService.ts`)
+- [x] Ungespeicherte-Einstellungen-Schutz mit 3-Wege-Dialog (*Speichern* / *Verwerfen* / *Abbrechen*) und `Cmd/Ctrl+S` (`SettingsView.tsx`, `App.tsx`)
+- [x] Dynamischer letzter Button im Split-View (*Speichern & Abrechnung generieren* bzw. Sprung zum offenen Beleg) (`BillingSessionView.tsx`)
+- [x] Bestätigungsdialog vor PDF-Export mit neuer Dateinamen-Konvention (`<Jahr>_fertige_Abrechnung_<Freizeit>` / `<Min>-<Max>_Barabrechnung`) & optionalem Deckblatt-Entfall bei 1 Beleg (`ExportConfirmModal.tsx`, `billingFileName.ts`)
+- [x] Versteckte `.kostenstellen.json` im Hauptordner + Menüpunkt **Kostenstellen** mit Auto-Sync, Filter, Bearbeitung & CSV-Export (`costCenterRegistryService.ts`, `CostCentersView.tsx`)
+- [x] Ordner `Andere Ausgaben/` (`bucket: 'OTHER'`) neben `BAAB/` & `BAVO/` (`workspaceService.ts`, `ProjectYearDetailView.tsx`)
+- [x] Erweitertes Dashboard: Jahressummen (**BAAB**, **BAVO**, **Andere Ausgaben**, **Gesamt**), Barvorschuss-Tracker (`BetragX / BetragY` + Restbetrag), direkter KI-Scan & Quittungs-Status inkl. Öffnen-Button (`DashboardView.tsx`)
+- [x] Abgerundetes 1024×1024 Squircle-App-Icon für macOS & Windows (`scripts/generate-icon.py`, `build/icon.png`)
+- [x] Git-Push-Regel in `AGENTS.md`, `Beispiele/` in `.gitignore` & vollständiger Push auf `origin/main`
+
+## Optional / Nächste Schritte
+- [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)

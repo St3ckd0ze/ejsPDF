@@ -207,3 +207,132 @@ export async function mergeDocumentsToPdf(
 
   return mergedPdf.save();
 }
+
+export interface FlatPageMergeInput {
+  docId: string;
+  fileName: string;
+  fileType: FileType;
+  extension: string;
+  bytes: Uint8Array;
+  /** 0-basierter Seitenindex innerhalb der Quelldatei */
+  pageIndex: number;
+  rotation: PageRotation;
+}
+
+export async function mergeFlatPagesToPdf(
+  pages: FlatPageMergeInput[],
+  options: MergeOptions,
+): Promise<Uint8Array> {
+  if (pages.length === 0) {
+    throw new Error('Keine aktiven Seiten zum Zusammenführen ausgewählt.');
+  }
+
+  const mergedPdf = await PDFDocument.create();
+  mergedPdf.setTitle(options.title || 'ejsPDF Zusammenfassung');
+  mergedPdf.setProducer('ejsPDF');
+  mergedPdf.setCreator('ejsPDF');
+  mergedPdf.setCreationDate(new Date());
+
+  const loadedPdfCache = new Map<string, PDFDocument>();
+  const outlineTargets: OutlineTarget[] = [];
+  let lastDocId: string | null = null;
+
+  for (const item of pages) {
+    let addedPageRef: PDFRef | null = null;
+
+    if (item.fileType === 'pdf') {
+      let sourcePdf = loadedPdfCache.get(item.docId);
+      if (!sourcePdf) {
+        sourcePdf = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+        loadedPdfCache.set(item.docId, sourcePdf);
+      }
+      if (item.pageIndex < 0 || item.pageIndex >= sourcePdf.getPageCount()) {
+        continue;
+      }
+      const [copiedPage] = await mergedPdf.copyPages(sourcePdf, [item.pageIndex]);
+      if (item.rotation !== 0) {
+        const currentAngle = copiedPage.getRotation().angle;
+        copiedPage.setRotation(degrees(normalizeRotation(currentAngle + item.rotation)));
+      }
+      const added = mergedPdf.addPage(copiedPage);
+      addedPageRef = added.ref;
+    } else {
+      const ext = item.extension.toLowerCase();
+      const embeddedImage =
+        ext === '.png'
+          ? await mergedPdf.embedPng(item.bytes)
+          : await mergedPdf.embedJpg(item.bytes);
+      addedPageRef = addImagePageToA4(mergedPdf, embeddedImage, item.rotation);
+    }
+
+    if (addedPageRef && item.docId !== lastDocId) {
+      lastDocId = item.docId;
+      outlineTargets.push({
+        title: item.fileName.replace(/\.[^.]+$/, ''),
+        pageRef: addedPageRef,
+      });
+    }
+  }
+
+  if (mergedPdf.getPageCount() === 0) {
+    throw new Error('Keine aktiven Seiten zum Zusammenführen ausgewählt.');
+  }
+
+  if (options.createBookmarks) {
+    attachBookmarks(mergedPdf, outlineTargets);
+  }
+
+  return mergedPdf.save();
+}
+
+export async function extractIndividualPagesAsPdfs(
+  pages: FlatPageMergeInput[],
+): Promise<Array<{ fileName: string; data: Uint8Array }>> {
+  if (pages.length === 0) {
+    throw new Error('Keine aktiven Seiten zum Aufteilen ausgewählt.');
+  }
+
+  const results: Array<{ fileName: string; data: Uint8Array }> = [];
+  const loadedPdfCache = new Map<string, PDFDocument>();
+
+  for (let idx = 0; idx < pages.length; idx++) {
+    const item = pages[idx];
+    const singlePdf = await PDFDocument.create();
+    singlePdf.setProducer('ejsPDF');
+    singlePdf.setCreator('ejsPDF');
+
+    if (item.fileType === 'pdf') {
+      let sourcePdf = loadedPdfCache.get(item.docId);
+      if (!sourcePdf) {
+        sourcePdf = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+        loadedPdfCache.set(item.docId, sourcePdf);
+      }
+      if (item.pageIndex < 0 || item.pageIndex >= sourcePdf.getPageCount()) {
+        continue;
+      }
+      const [copiedPage] = await singlePdf.copyPages(sourcePdf, [item.pageIndex]);
+      if (item.rotation !== 0) {
+        const currentAngle = copiedPage.getRotation().angle;
+        copiedPage.setRotation(degrees(normalizeRotation(currentAngle + item.rotation)));
+      }
+      singlePdf.addPage(copiedPage);
+    } else {
+      const ext = item.extension.toLowerCase();
+      const embeddedImage =
+        ext === '.png'
+          ? await singlePdf.embedPng(item.bytes)
+          : await singlePdf.embedJpg(item.bytes);
+      addImagePageToA4(singlePdf, embeddedImage, item.rotation);
+    }
+
+    const baseName = item.fileName.replace(/\.[^.]+$/, '');
+    const seq = String(idx + 1).padStart(2, '0');
+    const outName = `${seq}_${baseName}_S${item.pageIndex + 1}.pdf`;
+    results.push({
+      fileName: outName,
+      data: await singlePdf.save(),
+    });
+  }
+
+  return results;
+}

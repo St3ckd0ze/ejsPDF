@@ -1,20 +1,16 @@
 # ejsPDF
 
-**ejsPDF** ist eine schlanke, benutzerfreundliche Desktop-App für **macOS** und **Windows**, die direkt als Programm ausgeführt werden kann – ohne zusätzliche Installationen wie Python oder manuelles Starten eines lokalen Webservers.
+**ejsPDF** ist eine plattformübergreifende Desktop-App für **macOS** und **Windows** zur Automatisierung von Freizeit-, Projekt- und Seminarabrechnungen direkt auf einem lokalen Nextcloud-Ordner – inklusive eigenständigem PDF-Werkzeug.
 
-## Aktuelle Funktionen (Meilenstein 1)
-- **Ordner- & Datei-Import:** Ganze Ordner auswählen (auch mehrere nacheinander), einzelne Dateien hinzufügen oder einfach per **Drag & Drop** ins Fenster ziehen.
-- **Unterordner & Fotos:** Optional Unterordner rekursiv durchsuchen und abfotografierte Belege (`JPG`, `PNG`) direkt mit einbinden – diese werden automatisch sauber auf **DIN A4** eingepasst.
-- **Übersichtliche Sortierung & Seiten-Auswahl:**
-  - Dokumente sortieren nach Dateiname, Datum, Ordnerpfad oder frei per **Drag & Drop** umordnen.
-  - Jedes PDF aufklappen, um alle **Seiten als Thumbnails** zu sehen.
-  - Einzelne Seiten abwählen (z. B. AGBs, leere Rückseiten) oder um **90° / 180° / 270° drehen**.
-- **Große Detail-Vorschau (Lightbox):** Jede Seite vergrößert inspizieren (Zoom, Drehen, Tastatursteuerung mit `←` / `→` / `Leertaste` / `R` / `Esc`), um Kleingedrucktes sicher vor dem Abwählen zu prüfen.
-- **Sauberer PDF-Export:** Verlustfreies Zusammenführen inkl. automatischer **Lesezeichen (Bookmarks)** pro Quelldatei und "Speichern unter..."-Dialog im Quellordner.
-
-## Geplante nächste Schritte
-- **Phase 2 – Beleg-Scan & Prüfassistent:** Alle ausgewählten Rechnungen/Quittungen automatisch auf Gesamtbetrag und Warengruppe/Zweck scannen (hybrid vorbereitet für Vision-KI API & lokales Ollama/OCR) und anschließend Schritt für Schritt überprüfen/korrigieren oder überspringen.
-- **Phase 3 – Deckblatt-Übersicht:** Eine formatierte Übersichtsliste (nach eigener Vorlage) automatisch vor die zusammengefügten PDFs heften.
+## Funktionsumfang
+- **Dashboard & Nextcloud-Ordnerverwaltung:** Automatischer Scan von `Freizeiten/`, `Projekte/`, `Seminare/` (inkl. flexiblem Kostenstellen-Parsing und bekannten 2026/2027-Vorlagen), Anlegen neuer Projekte/Jahre und Dateimanagement pro Jahr (`BAAB`, `BAVO`, Lose Rechnungen).
+- **Drei Abrechnungsmodi:**
+  - **BAAB (Barabrechnung):** Projektübergreifende Auswahl offener Belege mit Live-Summe.
+  - **BAVO (Barvorschuss):** Projektspezifische Vorschussabrechnung.
+  - **Quittung (Gesamtabrechnung):** Kombiniert `BAAB` + `BAVO` + lose Rechnungen mit automatisch vorgeladenen Metadaten aus `.abrechnung_meta.json`.
+- **Cloud-KI-Auslesung & Split-View-Review:** Google Gemini (PDF nativ) und OpenAI Vision lesen Datum, Zweck, Warengruppe und Gesamtbetrag auch aus mehrseitigen Rechnungen aus (inkl. Offline-/Manuell-Fallback). Im Split-View lassen sich Einzelseiten abwählen/drehen und der weiße Kostenstellen- & Unterschrift-Stempel auf Seite 1 frei per Maus verschieben.
+- **Deckblatt & Export (`.pdf` + optional `.xlsx`):** Erstellt das exakte Deckblatt nach Vorlage (`Barauslagen_Herbst_ Korb.xlsx`), hängt alle gestempelten Einzelbelege (inkl. `.HEIC`-Konvertierung & DIN-A4-Skalierung) mit PDF-Lesezeichen an, legt die fertigen Dateien unter `_Fertige_Abrechnungen/` ab und benennt abgerechnete Originale optional mit `erledigt_<Datum>_...` um.
+- **PDF-Werkzeug:** Separater Menüpunkt zum freien Zusammenführen, Sortieren, Drehen und Abwählen beliebiger PDFs & Bilder.
 
 ## Entwicklung & Build
 
@@ -35,6 +31,3 @@ npm run build
 npm run dist:mac   # macOS (.dmg / .zip)
 npm run dist:win   # Windows (.exe / Portable)
 ```
-
-## KI-Gedächtnis
-Wichtige Entscheidungen und Pläne liegen in [`docs/MEMORY.md`](docs/MEMORY.md), [`docs/ROADMAP.md`](docs/ROADMAP.md) und [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (verlinkt über [`AGENTS.md`](AGENTS.md)).

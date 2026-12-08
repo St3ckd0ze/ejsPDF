@@ -92,6 +92,10 @@ export interface EjsDesktopApi {
     defaultDir?: string;
     defaultFileName: string;
   }) => Promise<SavePdfResult>;
+  saveSplitPdfs: (payload: {
+    defaultDir?: string;
+    files: Array<{ fileName: string; data: Uint8Array }>;
+  }) => Promise<{ canceled: boolean; targetDir?: string; savedPaths: string[] }>;
   openPath: (targetPath: string) => Promise<string>;
   showInFolder: (targetPath: string) => Promise<void>;
   getPathForFile: (file: File) => string;

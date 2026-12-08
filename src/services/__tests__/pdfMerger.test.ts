@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
-import { A4_HEIGHT_PT, A4_WIDTH_PT, mergeDocumentsToPdf } from '../pdfMerger';
+import {
+  A4_HEIGHT_PT,
+  A4_WIDTH_PT,
+  extractIndividualPagesAsPdfs,
+  mergeDocumentsToPdf,
+  mergeFlatPagesToPdf,
+} from '../pdfMerger';
 
 async function createSamplePdf(pageTexts: string[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -170,5 +176,48 @@ describe('mergeDocumentsToPdf', () => {
         { createBookmarks: true },
       ),
     ).rejects.toThrow('Keine aktiven Seiten');
+  });
+
+  it('führt frei sortierte Einzelseiten über mehrere PDFs hinweg zusammen und teilt sie einzeln auf', async () => {
+    const pdfA = await createSamplePdf(['A1', 'A2']);
+    const pdfB = await createSamplePdf(['B1', 'B2']);
+
+    const flatInputs = [
+      {
+        docId: 'b',
+        fileName: 'Beta.pdf',
+        fileType: 'pdf' as const,
+        extension: '.pdf',
+        bytes: pdfB,
+        pageIndex: 1,
+        rotation: 90 as const,
+      },
+      {
+        docId: 'a',
+        fileName: 'Alpha.pdf',
+        fileType: 'pdf' as const,
+        extension: '.pdf',
+        bytes: pdfA,
+        pageIndex: 0,
+        rotation: 0 as const,
+      },
+    ];
+
+    const mergedFlat = await mergeFlatPagesToPdf(flatInputs, {
+      createBookmarks: true,
+      title: 'Freie Seitenfolge',
+    });
+    const loaded = await PDFDocument.load(mergedFlat);
+    expect(loaded.getPageCount()).toBe(2);
+    expect(loaded.getPage(0).getRotation().angle).toBe(90);
+
+    const splitFiles = await extractIndividualPagesAsPdfs(flatInputs);
+    expect(splitFiles).toHaveLength(2);
+    expect(splitFiles[0].fileName).toBe('01_Beta_S2.pdf');
+    expect(splitFiles[1].fileName).toBe('02_Alpha_S1.pdf');
+
+    const firstSplitPdf = await PDFDocument.load(splitFiles[0].data);
+    expect(firstSplitPdf.getPageCount()).toBe(1);
+    expect(firstSplitPdf.getPage(0).getRotation().angle).toBe(90);
   });
 });

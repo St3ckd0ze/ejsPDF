@@ -5,69 +5,86 @@
 ```text
 ejsPDF/
 ├── AGENTS.md                 # Einstiegspunkt & Regeln für KI-Assistenten
-├── CLAUDE.md                 # Verweis auf AGENTS.md & docs/
-├── README.md                 # Nutzer- & Entwickler-Dokumentation
+├── SPEC.md                   # Verbindliche Produktspezifikation
+├── build/
+│   └── icon.png              # 1024x1024 abgerundetes Squircle-App-Icon (macOS & Windows)
 ├── docs/
-│   ├── MEMORY.md             # Verbindliches Projekt-Gedächtnis & Entscheidungen
-│   ├── ROADMAP.md            # Phasenplan & Fortschritt
+│   ├── MEMORY.md             # Langzeitgedächtnis, Kostenstellen & Produktentscheidungen
+│   ├── ROADMAP.md            # Meilensteine 1–5
 │   └── ARCHITECTURE.md       # Technische Architektur (diese Datei)
 ├── electron/
-│   ├── main.ts               # Electron Main Process (Fenster, Dialoge, Dateisystem-Scan, Speichern)
-│   └── preload.ts            # Sichere contextBridge API (`window.ejsApi`)
+│   ├── main.ts               # BrowserWindow, App-Name `ejsPDF`, deutsches Menü & IPC
+│   ├── preload.ts            # contextBridge (`window.ejsApi` & `window.accountingApi`)
+│   ├── types.ts              # Eigenständige Main-Process-Typen
+│   ├── ipc/
+│   │   └── accountingHandlers.ts # IPC-Handler für Settings, Scanner, Papierkorb & Export
+│   └── services/
+│       ├── metaStore.ts      # Atomare `.abrechnung_meta.json` Persistenz + SHA-256 + Barvorschuss
+│       ├── costCenterRegistryService.ts # Versteckte `.kostenstellen.json` Verwaltung & Auto-Sync
+│       ├── workspaceService.ts # Nextcloud-Ordnerscanner (<Jahr> - <KSt>, BAAB/BAVO/Andere Ausgaben)
+│       ├── trashService.ts   # App-Papierkorb (_Papierkorb/ & .trash_index.json)
+│       ├── settingsStore.ts  # Lokale Settings + `safeStorage`-API-Key + Unterschrift-PNG
+│       ├── aiTestService.ts  # Verbindungstest & gerankte Live-Modellsuche (ohne omni/preview)
+│       ├── localReceiptParser.ts # Deterministischer Offline-Parser (Fallback bei 503/429/Timeout)
+│       ├── aiExtractionService.ts # Cloud-KI-Belegauslesung inkl. responseSchema & Sammelprompt
+│       ├── coverSheetHtml.ts # Exaktes Deckblatt-HTML/CSS nach Excel-Vorlage
+│       ├── coverSheetPdfService.ts # Verstecktes BrowserWindow printToPDF für Deckblatt
+│       ├── excelExportService.ts # Nativer .xlsx-Export via exceljs
+│       ├── billingExportService.ts # Stempel-Merge, Bon-A4-Platzierung, Bookmarks & Output
+│       ├── mediaService.ts   # HEIC-zu-JPEG-Konvertierung & Medien-Cache
+│       └── __tests__/        # Unit-Tests für Workspace, Trash, Metadaten, KI, Excel, Export
 ├── src/
+│   ├── assets/
+│   │   └── ejs-logo.png      # Eingebettetes EJS-Logo für Sidebar
 │   ├── types/
-│   │   └── models.ts         # Kern-Datenmodelle (DocumentItem, PageItem, Phase 2/3 Receipt-Typen)
+│   │   ├── models.ts         # PDF-Werkzeug-Modelle
+│   │   └── accounting.ts     # Abrechnungs-, Workspace-, Meta-, Settings- & Trash-Typen
+│   ├── data/
+│   │   └── costCenterPresets.ts # Bekannte Kostenstellen 2026 & 2027
+│   ├── utils/
+│   │   ├── billingFileName.ts# Dateinamen-Vorschlag für BAAB-Zeitraum & <Jahr>_fertige_Abrechnung
+│   │   ├── currency.ts       # Euro-Formatierung & Betrag-Parser
+│   │   └── dateUtils.ts      # Datums-Parser/Validator & Monatsraster für DatePicker
 │   ├── services/
-│   │   ├── fileSystemBridge.ts # Abstraktion über Electron IPC + Browser-Fallback
-│   │   ├── pdfMerger.ts      # Verlustfreies PDF-Merging, A4-Bild-Einbettung & PDF-Lesezeichen
-│   │   ├── pdfRenderer.ts    # pdfjs-dist Canvas-Renderer für Thumbnails & High-Res Lightbox
-│   │   ├── documentSorting.ts# Sortier- & Scan-Hilfsfunktionen
-│   │   └── __tests__/        # Vitest Unit-Tests
+│   │   ├── accountingBridge.ts # Frontend-Wrapper für `window.accountingApi`
+│   │   ├── aiClientHelper.ts # Smart-Vorbereitung (PDF-Text / 1800px-JPEG) + Multi-Beleg-Batch
+│   │   ├── fileSystemBridge.ts # Frontend-Wrapper für `window.ejsApi` + Web-Fallback
+│   │   ├── pdfBlankDetector.ts # Automatische Erkennung rein weißer PDF-Seiten
+│   │   ├── pdfMerger.ts      # PDF-Merging (Dokument & Flat-Pages), Split & Lesezeichen
+│   │   ├── pdfRenderer.ts    # pdfjs-dist Renderer & zeilenweiser Text-Layer-Extraktor
+│   │   └── documentSorting.ts# Sortier- & Formatierungs-Helfer
 │   ├── components/
-│   │   ├── Header.tsx        # App-Header, 3-Stufen-Stepper & Dark/Light-Mode Toggle
-│   │   ├── Toolbar.tsx       # Ordner/Datei-Import, Scan-Optionen, Sortierung & Bulk-Aktionen
-│   │   ├── DocumentCard.tsx  # Drag&Drop Dokumentkarte mit Status & Aktionen
-│   │   ├── PageThumbnailGrid.tsx # Aufklappbares Seiten-Grid mit Auswahl & Rotation
-│   │   ├── PageLightboxModal.tsx # Große Detail-Vorschau mit Zoom, Drehen & Tastatursteuerung
-│   │   ├── Phase2PreviewPanel.tsx# Vorschau/Platzhalter für den geplanten Beleg-Prüfassistenten
-│   │   └── ExportBar.tsx     # Fixierte Export-Leiste + Erfolgsbanner
-│   ├── App.tsx               # Hauptzustand & Workflow-Steuerung
-│   ├── main.tsx              # React Entry Point
-│   └── index.css             # Tailwind CSS Basis-Styles
-└── package.json              # Scripts & electron-builder Konfiguration
+│   │   ├── common/DatePicker.tsx # Segmentiertes Datum (TT.MM.JJJJ) + Kalender-Popover
+│   │   ├── layout/Sidebar.tsx# Hauptnavigation (Dashboard, BAAB, PDF-Werkzeug, Papierkorb, Einstellungen)
+│   │   ├── modals/           # CreateProjectModal, CreateYearModal, ReceiptPreviewModal, ExportConfirmModal
+│   │   ├── review/           # ReceiptCanvasPreview (Zoom 250%, Bon/A4, Stempel aus/an, Abdeckfelder + Pipette)
+│   │   └── ...               # PDF-Werkzeug-Komponenten (Toolbar, DocumentCard, Lightbox, ExportBar)
+│   └── views/
+│       ├── DashboardView.tsx # Finanz-Dashboard (BAAB/BAVO/Andere/Gesamt, Barvorschuss X/Y, Scan, Quittung)
+│       ├── ProjectYearDetailView.tsx # Belegverwaltung (BAAB/BAVO/Andere Ausgaben), Barvorschuss & Status
+│       ├── BaabOverviewView.tsx # Interaktive BAAB-Auswahl mit Live-Summe
+│       ├── CostCentersView.tsx # Verwaltung & CSV-Export der `.kostenstellen.json`
+│       ├── BillingSessionView.tsx # Einheitliche Abrechnungs-Ansicht (BAAB/BAVO/Quittung) & Export-Dialog
+│       ├── PdfToolView.tsx   # Freies PDF-Werkzeug (Dokument-/Seiten-Modus, Leerseiten, Split)
+│       ├── TrashView.tsx     # App-Papierkorb (Wiederherstellen, Löschen, Leeren)
+│       └── SettingsView.tsx  # Profil, Pfade, Unterschrift, KI & Verhalten
+└── package.json
 ```
 
 ---
 
-## 2. Electron IPC-Brücke (`window.ejsApi`)
+## 2. IPC-Schnittstellen
 
-Kommunikation zwischen UI (Renderer) und Dateisystem (Main) läuft ausschließlich über typsichere IPC-Kanäle in `electron/preload.ts` und `electron/main.ts`:
+### `window.accountingApi` (Abrechnungs-Suite)
+- **Einstellungen:** `settings:get`, `settings:update`, `settings:pick-root-dir`, `settings:pick-output-dir-root`, `settings:pick-signature`, `settings:remove-signature`, `settings:test-ai`, `settings:list-ai-models`
+- **Workspace, Papierkorb, Kostenstellen & Belege:** `accounting:scan-workspace`, `accounting:create-category`, `accounting:delete-category`, `accounting:create-project`, `accounting:create-year`, `accounting:update-year-cost-center`, `accounting:update-year-advance`, `accounting:get-cost-centers`, `accounting:save-cost-centers`, `accounting:rename-receipt`, `accounting:move-receipt`, `accounting:delete-receipt`, `accounting:set-receipt-status`, `accounting:pick-receipt-files`, `accounting:add-files`, `accounting:load-media`, `accounting:update-receipts-meta`, `accounting:extract-receipt-ai`, `accounting:extract-receipts-batch-ai`, `accounting:export-billing`, `accounting:list-trash`, `accounting:restore-trash-item`, `accounting:purge-trash-item`, `accounting:empty-trash`
 
-| IPC-Kanal | Beschreibung |
-| :--- | :--- |
-| `ejs:select-directories` | Öffnet nativen Ordner-Auswahldialog (Mehrfachauswahl möglich) |
-| `ejs:select-files` | Öffnet nativen Datei-Dialog (`.pdf`, `.jpg`, `.jpeg`, `.png`) |
-| `ejs:scan-paths` | Durchsucht Pfade (optional rekursiv & mit Bildern) und liefert sortierbare Metadaten |
-| `ejs:read-file` | Liest Datei-Bytes sicher von der Festplatte |
-| `ejs:save-pdf` | Öffnet "Speichern unter..." im Standard-Quellordner und schreibt fertiges PDF |
-| `ejs:open-path` | Öffnet das fertige PDF im Standard-Viewer des OS |
-| `ejs:show-in-folder` | Zeigt das fertige PDF im Finder (macOS) bzw. Explorer (Windows) |
-
-Für die Entwicklung im Browser existiert in `src/services/fileSystemBridge.ts` ein automatischer Web-Fallback (`<input webkitdirectory>` + Blob-Download).
+### `window.ejsApi` (Freies PDF-Werkzeug & Datei-Utilities)
+- `ejs:select-directories`, `ejs:select-files`, `ejs:scan-paths`, `ejs:read-file`, `ejs:save-pdf`, `ejs:save-split-pdfs`, `ejs:open-path`, `ejs:show-in-folder`
 
 ---
 
-## 3. PDF-Merge-Engine (`src/services/pdfMerger.ts`)
-
-`mergeDocumentsToPdf(items, options)` verarbeitet alle aktiven Dokumente in Reihenfolge:
-1. **PDF-Dokumente:** Lädt Seiten mit `PDFDocument.load(..., { ignoreEncryption: true })`, kopiert nur ausgewählte Seiten und addiert die benutzerdefinierte Rotation (`(existingAngle + userRotation) % 360`).
-2. **Bild-Belege (JPG/PNG):** Erstellt eine DIN-A4-Seite (`595.28 × 841.89 pt` bzw. Querformat bei `90°/270°` Drehung), bettet das Bild mit Seitenverhältnis-Erhalt und `24 pt` Rand ein und dreht es bei Bedarf sauber um den Mittelpunkt.
-3. **Lesezeichen (Outlines):** Schreibt bei `createBookmarks = true` einen normgerechten `/Outlines`-Baum in den PDF-Katalog (`PDFName.of('Outlines')`), sodass jeder ursprüngliche Beleg direkt in der Seitenleiste jedes PDF-Viewers anspringbar ist.
-
----
-
-## 4. Erweiterungspunkt für Phase 2 & 3 (Beleg-Analyse & Deckblatt)
-
-In `src/types/models.ts` sind bereits vorbereitet:
-- `ReceiptExtraction`: Enthält `totalAmount`, `currency`, `category` (Warengruppe/Zweck), `merchant`, `receiptDate`, `confidence`, `rawSummary`, `reviewStatus` (`pending` | `confirmed` | `corrected` | `skipped`).
-- `CoverSheetConfig`: Für das künftige Voranstellen der Übersichtsliste als Seite 1+ vor den zusammengeführten Belegen (`prependCoverSheet` in `MergeOptions`).
+## 3. Persistenz & Sync-Sicherheit (Nextcloud)
+- **Pro Jahresordner:** `.abrechnung_meta.json` wird atomar über eine temporäre Datei + `fs.rename` geschrieben. Belege werden über relativen Pfad, SHA-256-Hash und Original-Dateinamen wiedergefunden. Ein manuelles Zurücksetzen auf `open` setzt `statusExplicit: true`.
+- **Papierkorb:** Gelöschte Belege werden nach `<rootDir>/_Papierkorb/` verschoben und in `.trash_index.json` inkl. gespeicherter Metadaten indiziert (`_Papierkorb/` wird vom Workspace-Scanner ignoriert).
+- **Pro Gerät:** `ejspdf-settings.json` und `signature.png` liegen lokal in `app.getPath('userData')`. Der KI-API-Key wird über Electrons `safeStorage` im OS-Schlüsselbund verschlüsselt.

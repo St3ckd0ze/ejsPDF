@@ -21,6 +21,9 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 
+# Local sample receipts & Excel templates (private)
+Beispiele/
+
 # OS & Editor files
 .DS_Store
 Thumbs.db

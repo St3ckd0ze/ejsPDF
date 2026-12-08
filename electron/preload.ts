@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld('ejsApi', {
   readFile: (filePath: string) => ipcRenderer.invoke('ejs:read-file', filePath),
   savePdf: (payload: { data: Uint8Array; defaultDir?: string; defaultFileName: string }) =>
     ipcRenderer.invoke('ejs:save-pdf', payload),
+  saveSplitPdfs: (payload: {
+    defaultDir?: string;
+    files: Array<{ fileName: string; data: Uint8Array }>;
+  }) => ipcRenderer.invoke('ejs:save-split-pdfs', payload),
   openPath: (targetPath: string) => ipcRenderer.invoke('ejs:open-path', targetPath),
   showInFolder: (targetPath: string) => ipcRenderer.invoke('ejs:show-in-folder', targetPath),
   getPathForFile: (file: File) => {
@@ -18,4 +22,51 @@ contextBridge.exposeInMainWorld('ejsApi', {
       return '';
     }
   },
+});
+
+contextBridge.exposeInMainWorld('accountingApi', {
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (payload: unknown) => ipcRenderer.invoke('settings:update', payload),
+  pickRootDir: () => ipcRenderer.invoke('settings:pick-root-dir'),
+  pickOutputDirRoot: () => ipcRenderer.invoke('settings:pick-output-dir-root'),
+  pickSignaturePng: () => ipcRenderer.invoke('settings:pick-signature'),
+  removeSignaturePng: () => ipcRenderer.invoke('settings:remove-signature'),
+  testAiConnection: (payload: unknown) => ipcRenderer.invoke('settings:test-ai', payload),
+  listAiModels: (payload: unknown) => ipcRenderer.invoke('settings:list-ai-models', payload),
+  scanWorkspace: (rootDir?: string) => ipcRenderer.invoke('accounting:scan-workspace', rootDir),
+  createCategory: (payload: unknown) => ipcRenderer.invoke('accounting:create-category', payload),
+  deleteCategory: (payload: unknown) => ipcRenderer.invoke('accounting:delete-category', payload),
+  createProject: (input: unknown) => ipcRenderer.invoke('accounting:create-project', input),
+  createYear: (input: unknown) => ipcRenderer.invoke('accounting:create-year', input),
+  updateYearCostCenter: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:update-year-cost-center', payload),
+  updateYearAdvanceAmount: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:update-year-advance', payload),
+  getCostCenterRegistry: (rootDir?: string) =>
+    ipcRenderer.invoke('accounting:get-cost-centers', rootDir),
+  saveCostCenterRegistry: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:save-cost-centers', payload),
+  renameReceiptFile: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:rename-receipt', payload),
+  moveReceiptFile: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:move-receipt', payload),
+  deleteReceiptFile: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:delete-receipt', payload),
+  listTrash: () => ipcRenderer.invoke('accounting:list-trash'),
+  restoreTrashItem: (id: string) => ipcRenderer.invoke('accounting:restore-trash-item', id),
+  purgeTrashItem: (id: string) => ipcRenderer.invoke('accounting:purge-trash-item', id),
+  emptyTrash: () => ipcRenderer.invoke('accounting:empty-trash'),
+  setReceiptStatus: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:set-receipt-status', payload),
+  pickReceiptFiles: () => ipcRenderer.invoke('accounting:pick-receipt-files'),
+  addFilesToYearBucket: (payload: unknown) =>
+    ipcRenderer.invoke('accounting:add-files', payload),
+  loadMediaFile: (filePath: string) => ipcRenderer.invoke('accounting:load-media', filePath),
+  updateReceiptsMeta: (patches: unknown) =>
+    ipcRenderer.invoke('accounting:update-receipts-meta', patches),
+  extractReceiptWithAi: (input: unknown) =>
+    ipcRenderer.invoke('accounting:extract-receipt-ai', input),
+  extractReceiptsBatchWithAi: (inputs: unknown) =>
+    ipcRenderer.invoke('accounting:extract-receipts-batch-ai', inputs),
+  exportBilling: (req: unknown) => ipcRenderer.invoke('accounting:export-billing', req),
 });

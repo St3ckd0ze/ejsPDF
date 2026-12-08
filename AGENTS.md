@@ -15,7 +15,8 @@ Lies zu Beginn jeder neuen Session zuerst folgende Gedächtnis- und Planungsdate
 - `npm run dist:mac` – Baut macOS `.dmg` / `.zip`
 - `npm run dist:win` – Baut Windows `.exe` (NSIS + Portable)
 
-## Gedächtnis-Pflege
+## Gedächtnis-Pflege & Git-Workflow
 Nach jeder größeren Entscheidung, neuen Anforderung oder Meilenstein-Fertigstellung:
 - Aktualisiere [`docs/MEMORY.md`](docs/MEMORY.md) und [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - Halte [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) synchron mit der Code-Struktur.
+- **Git-Push-Pflicht:** Jede fertiggestellte Version / jeder Feature-Block wird sauber per `git commit` und `git push origin main` nach GitHub gepusht (`Beispiele/` und `.DS_Store` bleiben über `.gitignore` lokal).

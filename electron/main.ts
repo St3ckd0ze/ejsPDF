@@ -1,6 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
+import { isHeicFile, loadMediaFile } from './services/mediaService';
+
+app.setName('ejsPDF');
 
 interface ScanOptions {
   recursive: boolean;
@@ -19,7 +23,7 @@ interface ScannedFileEntry {
   birthtimeMs: number;
 }
 
-const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.heic']);
 
 function classifyExtension(ext: string, includeImages: boolean): 'pdf' | 'image' | null {
   const lower = ext.toLowerCase();
@@ -132,13 +136,79 @@ async function scanPaths(inputPaths: string[], options: ScanOptions): Promise<Sc
   return results;
 }
 
+function getAppIcon() {
+  const iconPath = path.join(__dirname, '../build/icon.png');
+  const img = nativeImage.createFromPath(iconPath);
+  return img.isEmpty() ? undefined : img;
+}
+
+function setupApplicationMenu(): void {
+  const isMac = process.platform === 'darwin';
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(isMac
+      ? [
+          {
+            label: 'ejsPDF',
+            submenu: [
+              { role: 'about' as const, label: 'Über ejsPDF' },
+              { type: 'separator' as const },
+              { role: 'services' as const },
+              { type: 'separator' as const },
+              { role: 'hide' as const, label: 'ejsPDF ausblenden' },
+              { role: 'hideOthers' as const, label: 'Andere ausblenden' },
+              { role: 'unhide' as const, label: 'Alle einblenden' },
+              { type: 'separator' as const },
+              { role: 'quit' as const, label: 'ejsPDF beenden' },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Bearbeiten',
+      submenu: [
+        { role: 'undo', label: 'Rückgängig' },
+        { role: 'redo', label: 'Wiederholen' },
+        { type: 'separator' },
+        { role: 'cut', label: 'Ausschneiden' },
+        { role: 'copy', label: 'Kopieren' },
+        { role: 'paste', label: 'Einfügen' },
+        { role: 'selectAll', label: 'Alles auswählen' },
+      ],
+    },
+    {
+      label: 'Ansicht',
+      submenu: [
+        { role: 'reload', label: 'Neu laden' },
+        { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' },
+        { type: 'separator' },
+        { role: 'resetZoom', label: 'Originalgröße' },
+        { role: 'zoomIn', label: 'Vergrößern' },
+        { role: 'zoomOut', label: 'Verkleinern' },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Vollbild' },
+      ],
+    },
+    {
+      label: 'Fenster',
+      submenu: [
+        { role: 'minimize', label: 'Minimieren' },
+        { role: 'close', label: 'Schließen' },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createMainWindow(): BrowserWindow {
+  const appIcon = getAppIcon();
   const win = new BrowserWindow({
-    width: 1360,
-    height: 880,
+    width: 1380,
+    height: 900,
     minWidth: 960,
     minHeight: 640,
     title: 'ejsPDF',
+    icon: appIcon,
     backgroundColor: '#0f172a',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -177,9 +247,9 @@ function registerIpcHandlers(): void {
       title: 'PDF- oder Bilddateien hinzufügen',
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: 'PDF & Beleg-Bilder', extensions: ['pdf', 'jpg', 'jpeg', 'png'] },
+        { name: 'PDF & Beleg-Bilder', extensions: ['pdf', 'jpg', 'jpeg', 'png', 'heic'] },
         { name: 'PDF-Dokumente', extensions: ['pdf'] },
-        { name: 'Bilder', extensions: ['jpg', 'jpeg', 'png'] },
+        { name: 'Bilder', extensions: ['jpg', 'jpeg', 'png', 'heic'] },
       ],
     };
     const result = win
@@ -196,6 +266,10 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('ejs:read-file', async (_event, filePath: string) => {
+    if (isHeicFile(filePath)) {
+      const converted = await loadMediaFile(filePath);
+      return converted.bytes;
+    }
     const buffer = await fs.readFile(filePath);
     return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   });
@@ -244,6 +318,55 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle(
+    'ejs:save-split-pdfs',
+    async (
+      event,
+      payload: {
+        defaultDir?: string;
+        files: Array<{ fileName: string; data: Uint8Array }>;
+      },
+    ) => {
+      const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+      const dialogOptions: Electron.OpenDialogOptions = {
+        title: 'Zielordner für aufgeteilte Einzel-PDFs wählen',
+        defaultPath: payload.defaultDir || app.getPath('documents'),
+        properties: ['openDirectory', 'createDirectory'],
+      };
+      const result = win
+        ? await dialog.showOpenDialog(win, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+
+      if (result.canceled || result.filePaths.length === 0) {
+        return { canceled: true, savedPaths: [] as string[] };
+      }
+
+      const targetDir = result.filePaths[0];
+      const savedPaths: string[] = [];
+
+      for (const file of payload.files) {
+        const cleanName = path.basename(file.fileName);
+        const ext = path.extname(cleanName) || '.pdf';
+        const base = path.basename(cleanName, ext);
+        let outPath = path.join(targetDir, `${base}${ext}`);
+        let counter = 1;
+        while (
+          await fs
+            .access(outPath)
+            .then(() => true)
+            .catch(() => false)
+        ) {
+          outPath = path.join(targetDir, `${base}_${counter}${ext}`);
+          counter += 1;
+        }
+        await fs.writeFile(outPath, Buffer.from(file.data));
+        savedPaths.push(outPath);
+      }
+
+      return { canceled: false, targetDir, savedPaths };
+    },
+  );
+
   ipcMain.handle('ejs:open-path', async (_event, targetPath: string) => {
     return shell.openPath(targetPath);
   });
@@ -254,7 +377,36 @@ function registerIpcHandlers(): void {
 }
 
 app.whenReady().then(() => {
+  const dockIcon = getAppIcon();
+  if (process.platform === 'darwin' && dockIcon) {
+    app.dock?.setIcon(dockIcon);
+  }
+  app.setAboutPanelOptions({
+    applicationName: 'ejsPDF',
+    applicationVersion: app.getVersion(),
+    iconPath: path.join(__dirname, '../build/icon.png'),
+  });
+
+  // Saubere Content-Security-Policy (ohne unsafe-eval) -> verhindert Electron-Security-Warning
+  const isDevServer = Boolean(process.env.VITE_DEV_SERVER_URL);
+  const cspHeader = isDevServer
+    ? "default-src 'self' http://localhost:5173; script-src 'self' 'unsafe-inline' http://localhost:5173; style-src 'self' 'unsafe-inline' http://localhost:5173; img-src 'self' data: blob: http://localhost:5173; font-src 'self' data:; worker-src 'self' blob: http://localhost:5173; connect-src 'self' http://localhost:5173 ws://localhost:5173;"
+    : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self';";
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const responseHeaders = { ...(details.responseHeaders ?? {}) };
+    if (
+      details.url.startsWith('http://localhost:') ||
+      details.url.startsWith('file://')
+    ) {
+      responseHeaders['Content-Security-Policy'] = [cspHeader];
+    }
+    callback({ responseHeaders });
+  });
+
+  setupApplicationMenu();
   registerIpcHandlers();
+  registerAccountingIpcHandlers();
   createMainWindow();
 
   app.on('activate', () => {

@@ -277,8 +277,36 @@ export async function openSavedPdf(targetPath: string): Promise<void> {
   }
 }
 
+export async function openFolderInExplorer(dirPath: string): Promise<void> {
+  if (window.ejsApi?.isElectron && dirPath) {
+    await window.ejsApi.openPath(dirPath);
+  }
+}
+
 export async function showSavedPdfInFolder(targetPath: string): Promise<void> {
   if (window.ejsApi?.isElectron) {
     await window.ejsApi.showInFolder(targetPath);
   }
+}
+
+export async function saveSplitPdfFiles(
+  defaultDir: string | undefined,
+  files: Array<{ fileName: string; data: Uint8Array }>,
+): Promise<{ canceled: boolean; targetDir?: string; savedPaths: string[] }> {
+  if (window.ejsApi?.isElectron) {
+    return window.ejsApi.saveSplitPdfs({ defaultDir, files });
+  }
+
+  for (const file of files) {
+    const blob = new Blob([new Uint8Array(file.data)], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = file.fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return { canceled: false, savedPaths: files.map((f) => f.fileName) };
 }

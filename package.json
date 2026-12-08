@@ -18,10 +18,12 @@
     "test:run": "vitest run",
     "preview": "vite preview",
     "dist:mac": "npm run build && electron-builder --mac",
-    "dist:win": "npm run build && electron-builder --win"
+    "dist:win": "npm run build && electron-builder --win --x64"
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
+    "heic-convert": "^2.1.0",
     "lucide-react": "^0.469.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
@@ -48,22 +50,41 @@
   "build": {
     "appId": "de.st3ckd0ze.ejspdf",
     "productName": "ejsPDF",
+    "afterPack": "./scripts/afterPack.cjs",
     "directories": {
       "output": "release/${version}"
     },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "package.json"
+      "build/icon.png",
+      "package.json",
+      {
+        "from": "node_modules/call-bind-apply-helpers",
+        "to": "node_modules/call-bind-apply-helpers",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "node_modules/es-abstract-get",
+        "to": "node_modules/es-abstract-get",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "mac": {
+      "icon": "build/icon.png",
       "category": "public.app-category.productivity",
+      "identity": null,
       "target": [
         "dmg",
         "zip"
       ]
     },
     "win": {
+      "icon": "build/icon.png",
       "target": [
         "nsis",
         "portable"

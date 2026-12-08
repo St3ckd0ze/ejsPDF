@@ -18,14 +18,6 @@ interface Phase2PreviewPanelProps {
   onGoToExport: () => void;
 }
 
-const DEMO_CATEGORIES = [
-  'Büromaterial & Technik',
-  'Reisekosten & Verpflegung',
-  'Baumarkt / Werkzeug',
-  'Porto & Versand',
-  'Sonstige Betriebsausgaben',
-];
-
 export function Phase2PreviewPanel({
   documents,
   onBackToSelect,
@@ -39,7 +31,6 @@ export function Phase2PreviewPanel({
 
   const [sampleIndex, setSampleIndex] = useState(0);
   const [sampleAmount, setSampleAmount] = useState('48,90');
-  const [sampleCategory, setSampleCategory] = useState(DEMO_CATEGORIES[0]);
   const [samplePurpose, setSamplePurpose] = useState('Druckerpapier & Ordner für Buchhaltung');
 
   const currentName = previewNames[sampleIndex % previewNames.length];
@@ -60,7 +51,7 @@ export function Phase2PreviewPanel({
             <p className="text-sm text-slate-700 dark:text-slate-300">
               Im nächsten Schritt scannt <strong>ejsPDF</strong> einmal alle ausgewählten
               Rechnungen und Quittungen. Danach gehst du sie bequem einzeln durch, siehst links
-              den Beleg und rechts den erkannten Gesamtbetrag sowie die Warengruppe/den Zweck,
+              den Beleg und rechts den erkannten Gesamtbetrag sowie den Verwendungszweck,
               kannst Werte sofort korrigieren oder Belege überspringen. Am Ende wird automatisch
               deine Übersichtsliste (nach deiner Vorlage) als erste Seite vor das fertige PDF
               geheftet.
@@ -150,23 +141,6 @@ export function Phase2PreviewPanel({
                 onChange={(e) => setSampleAmount(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Warengruppe / Kategorie
-              </label>
-              <select
-                value={sampleCategory}
-                onChange={(e) => setSampleCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                {DEMO_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div>

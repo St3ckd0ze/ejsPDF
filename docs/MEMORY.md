@@ -1,69 +1,65 @@
 # Langzeitgedächtnis (MEMORY) – ejsPDF
 
-Dieses Dokument speichert alle verbindlichen Produktentscheidungen, Anforderungen des Nutzers und künftigen Pläne, damit jeder KI-Agent sofort exakt im Bilde ist.
+Dieses Dokument speichert alle verbindlichen Produktentscheidungen, Spezifikationen und den Projektstatus, damit jeder KI-Agent sofort exakt im Bilde ist.
 
 ---
 
 ## 1. Projektziel & Grundprinzipien
 - **Name:** `ejsPDF`
-- **Plattformen:** macOS (`.app` / `.dmg`) und Windows (`.exe` / Portable)
-- **Null-Hürde für Endnutzer:** Das Programm muss als eigenständige ausführbare Desktop-App laufen, **ohne** dass Nutzer Python, Node.js oder einen lokalen Webserver manuell starten oder installieren müssen.
+- **Verbindliche Spezifikation:** Siehe [`SPEC.md`](../SPEC.md) und die Vorlagen im Ordner [`Beispiele/`](../Beispiele/).
+- **Plattformen:** macOS (`.app` / `.dmg`) und Windows (`.exe` / Portable) ohne Zusatzinstallationen (kein Python/Webserver).
 - **Tech-Stack:** Electron + React + TypeScript + Vite + Tailwind CSS.
-  - PDF-Erzeugung/Merging: `pdf-lib` (verlustfrei, lokal, ohne externe Binaries).
-  - PDF-Vorschau/Thumbnails: `pdfjs-dist` (mit lokal gebündeltem Worker, 100 % offline-fähig).
-- **Sprache der Oberfläche:** Deutsch (modernes, aufgeräumtes Design mit Hell- und Dunkelmodus sowie 3-Stufen-Stepper oben).
-- **GitHub-Repository:** Privates Repo `St3ckd0ze/ejsPDF`.
+  - PDF-Manipulation / Stempel / Bookmarks: `pdf-lib`
+  - PDF-Vorschau / Rendering für Review & KI: `pdfjs-dist` (offline gebündelter Worker)
+  - Deckblatt-PDF-Erzeugung: Electron `webContents.printToPDF()` aus HTML/CSS-Vorlage (`coverSheetHtml.ts`, `coverSheetPdfService.ts`)
+  - Excel-Export (`.xlsx`): `exceljs` (`excelExportService.ts`)
+  - HEIC-Konvertierung: `heic-convert` (in `mediaService.ts` mit In-Memory-Cache integriert)
+  - Gemini-Standardmodell: `gemini-3.5-flash-lite` (inkl. automatischer Migration älterer Defaults in `settingsStore.ts`), `aiTestService.ts`-Ranking (ohne `omni`/`-image`/`preview`-Modelle), `net.fetch`, `responseSchema` Constrained Decoding, `thinkingLevel: 'minimal'` / `thinkingBudget: 0` (inkl. generischem 400-Stepdown), lokaler PDF-Textextraktion über `pdfjs-dist`, Multi-Beleg-Sammelprompt und deterministischem Offline-Fallback-Parser (`localReceiptParser.ts`) bei 503/429/Timeout.
+  - **Belegfelder & Datumsauswahl:** Das frühere Feld „Warengruppe“ (`categoryTag`) wurde vollständig entfernt — es zählt allein der **Verwendungszweck** (`purpose`); bestehende `.abrechnung_meta.json`-Dateien werden beim Scan automatisch bereinigt. Das Belegdatum nutzt eine moderne segmentierte `DatePicker`-Komponente (`TT.MM.JJJJ`) mit interaktivem Kalender-Popover ab heutigem Tag.
+- **Branding & Sicherheit:** Eingebettetes EJS-Logo (`src/assets/ejs-logo.png`, abgerundetes 1024×1024 Squircle-App-Icon `build/icon.png` über `scripts/generate-icon.py`), App-Name `ejsPDF` (`app.setName`, About-Panel, deutsches Anwendungsmenü) sowie expliziter Content-Security-Policy-Header in `electron/main.ts`.
+- **Git-Workflow:** Jede fertiggestellte Version / jeder Feature-Block wird sauber per Commit & `git push origin main` auf GitHub gesichert (`Beispiele/` ist über `.gitignore` ausgeschlossen).
+- **Arbeitsweise auf Nextcloud, Kostenstellen-Registry & dynamische Kategorien:** Daten liegen in einem lokal synchronisierten Nextcloud-Ordner (`/Abrechnung`). Top-Level-Kategorien (Standard: `Freizeiten/`, `Projekte/`, `Seminare/`) werden dynamisch gescannt und lassen sich direkt in der App erstellen bzw. (sofern leer) entfernen. Eine versteckte Datei `<rootDir>/.kostenstellen.json` (`costCenterRegistryService.ts`) pflegt zentral alle Projekte/Freizeiten mit Kostenstelle & Jahr (auch automatisch beim Anlegen/Aktualisieren fortgeführt) und lässt sich unter **Kostenstellen** direkt bearbeiten & als CSV exportieren. Neben `BAAB/` und optional `BAVO/` wird automatisch der Ordner `Andere Ausgaben/` (`bucket: 'OTHER'`) pro Jahr angelegt (ältere lose Dateien werden weiterhin mitgelesen). Keine SQLite-Datenbank im Nextcloud-Ordner; stattdessen pro Jahresordner eine atomar geschriebene `.abrechnung_meta.json` (inkl. SHA-256-Dateihash, Barvorschuss-Budget `bavoAdvanceAmount` und Quittungs-Historie). Sowohl der Ausgabeordner (`_Fertige_Abrechnungen/`) als auch der App-Papierkorb (`_Papierkorb/`) werden beim Scannen strikt ignoriert.
 
 ---
 
-## 2. Aktive Kernfunktionen (Meilenstein 1 – MVP)
-1. **Ordner- & Datei-Import:**
-   - Ganze Ordner auswählbar (auch mehrere Ordner nacheinander zur aktuellen Auswahl hinzufügbar).
-   - Einzelne Dateien per Dialog oder Drag & Drop hinzufügbar.
-   - **Schalter:** Unterordner optional rekursiv mit durchsuchen (`recursive`).
-   - **Schalter:** Abfotografierte/gescannte Bons (`JPG`, `JPEG`, `PNG`) optional im Ordner erkennen und einbinden (`includeImages`).
-   - **Sortierung:** Umschaltbar nach **Dateiname**, **Änderungsdatum** oder **Ordnerstruktur** (jeweils aufsteigend/absteigend) sowie **manuelles Umsortieren** per Drag & Drop oder Hoch/Runter-Buttons.
-2. **Zweistufige Seiten-Auswahl & Bearbeitung:**
-   - **Ebene 1 (Dokumenten-Liste):** Jedes gefundene PDF/Bild wird als kompakte Karte angezeigt (mit Dateiname, Pfad, Seitenanzahl-Badge `X von Y aktiv`, Checkbox für komplettes Dokument, Drag-Handle).
-   - **Ebene 2 (Aufklappbare Seiten-Thumbnails):** Per Klick aufklappbares Grid aller Einzelseiten eines PDFs.
-   - Einzelne Seiten lassen sich gezielt **an- oder abwählen** (z. B. AGBs oder Leerseiten weglassen).
-   - Einzelne Seiten lassen sich um **90° / 180° / 270° drehen** (z. B. quer gescannte Belege).
-3. **Große Detail-Vorschau (Lightbox):**
-   - Klick auf Lupe öffnet die Seite groß in hoher Auflösung mit Zoom (`50 % – 250 %`), Rotation, Direkt-An-/Abwahl und Tastaturnavigation (`Pfeil links/rechts`, `Leertaste`, `R`, `Esc`), um Kleingedrucktes auf Rechnungen vor dem Abwählen sicher lesen zu können.
-4. **PDF-Zusammenführung & Export:**
-   - Übernimmt nur ausgewählte Dokumente/Seiten in der gewählten Reihenfolge mit angewandter Drehung.
-   - **Bild-Einpassung:** Fotos/Scans (`JPG`/`PNG`) werden automatisch sauber zentriert auf eine einheitliche **DIN-A4-Seite** (`595.28 × 841.89 pt`) eingepasst (Hoch- oder Querformat je nach Rotation).
-   - **Lesezeichen (Bookmarks):** Optional (Standard: an) werden im fertigen PDF automatische Lesezeichen (`/Outlines`) für jede ursprüngliche Quelldatei erzeugt.
-   - **Speichern-Dialog:** Nativer `"Speichern unter..."`-Dialog, der automatisch im ersten ausgewählten Quellordner startet und `Zusammenfassung_YYYY-MM-DD.pdf` vorschlägt.
+## 2. Kostenstellen & bekannte Nummern (2026 & 2027)
+- **Ordner-Konvention (Jahresordner bevorzugt + Bestandsschutz):** Da Kostenstellen jährlich wechseln, legen neue Projekte/Jahre die Struktur `<Kategorie>/<Projektname>/<Jahr> - <Kostenstelle>/BAAB` an (z. B. `Mottocamping/2026 - 11706002`). Bestehende Ordner mit Kostenstelle am Projektordnernamen (`\s+(\d+)\s*$`) oder `2027 11707005` werden beim Scannen weiterhin vollständig erkannt. Beim Ändern einer Jahres-Kostenstelle in den Details wird der Jahresordner direkt umbenannt (`<Jahr> - <Kostenstelle>`).
+- **Hinterlegte Presets (`src/data/costCenterPresets.ts`, aus `Beispiele/Kostenstellen 26 & 27.png`):**
+  - `11706001` / `11707001`: Kinderpfingstfreizeit (`Freizeiten`)
+  - `11706002` / `11707002`: Mottocamping (`Freizeiten`)
+  - `11706003` / `11707003`: Schweden (`Freizeiten`)
+  - `11706004` / `11707004`: Kindersommer Schlebusch (`Freizeiten`)
+  - `11706005` / `11707005`: Segeln (`Freizeiten`)
+  - `11706006` / `11707006`: Feriensommer Alkenrath (`Freizeiten`)
+  - `11706007` / `11707007`: ejs-Seminare Jugend Schlebusch (`Seminare`)
+  - `11706008` / `11707008`: Osterferienfreizeit (`Freizeiten`)
 
 ---
 
-## 3. WICHTIG: Geplanter Workflow für Phase 2 & 3 (noch NICHT umsetzen, aber fest einplanen!)
+## 3. Die drei Abrechnungsmodi & Deckblatt-Vorlage
+1. **BAAB – Barabrechnung (projektübergreifend):** Sammelt alle offenen Belege aus allen `BAAB/`-Ordnern. Detailliertes Deckblatt nach `Barauslagen_Herbst_ Korb.xlsx`.
+2. **BAVO – Barvorschuss (projektspezifisch):** Alle offenen Belege aus `BAVO/` eines Projekts/Jahres. Detailliertes Deckblatt nach `Barauslagen_Herbst_ Korb.xlsx`.
+3. **Quittung – Gesamtabrechnung (projektspezifisch):** Alle Belege eines Projekts/Jahres (`BAAB/` + `BAVO/` + lose Rechnungen im Jahresordner). Einfaches Deckblatt (nur reine Positionstabelle + Summe, ohne persönliche Daten, Adresse, Bankdaten, Unterschrift). Stempeldruck auf Einzelbelege über Einstellungen steuerbar (Standard: an).
 
-Der Nutzer hat den kommenden Workflow für Rechnungen/Quittungen bereits exakt beschrieben:
+### Fixierte Deckblatt-Konstanten (Nutzerentscheidung)
+- **Kirchengemeinde (Zeile 1):** bleibt fest `Leverkusen-Schlebusch`
+- **Ort (Fußbereich „Ort, Datum:“):** bleibt fest `Leverkusen`
+- Profilfelder in den Einstellungen: Vor-/Nachname (`Empfänger/in`), Anschrift, IBAN, BIC, Unterschrift-PNG (transparenter Hintergrund).
 
-### Phase 2: Beleg-Scan & Prüf-Assistent ("Belege prüfen")
-- **Ausgangslage:** Die ausgewählten PDFs sind fast immer **Rechnungen oder Quittungen** (sowohl digitale PDFs mit Textlayer als auch gescannte/abfotografierte Bons).
-- **Hybrid-Analyse-Architektur (vorbereitet):**
-  - Lokale Aufbereitung (Textextraktion via `pdfjs-dist` bzw. Rendern der Seiten als hochauflösende Bilder).
-  - Austauschbare Analyse-Provider in einem `ReceiptAnalyzer`-Interface:
-    1. **Cloud Vision-KI API** (z. B. OpenAI / Gemini API-Key in den Einstellungen hinterlegbar) für höchste Genauigkeit bei abfotografierten Bons und Warengruppen-Zuordnung.
-    2. **Lokale Analyse** (Ollama Vision / lokales OCR + Regelwerk), falls Daten den Rechner nicht verlassen dürfen.
-- **Gewünschter Nutzer-Workflow beim Scannen:**
-  1. Wenn der Nutzer alle PDFs/Seiten ausgewählt hat, klickt er auf **"Alle Belege scannen"** (einmaliger Batch-Scan über alle aktiven PDFs).
-  2. Danach startet ein **Schritt-für-Schritt-Prüfassistent ("Belege prüfen")**:
-     - Der Nutzer sieht jedes ausgewählte PDF einzeln (z. B. links große Beleg-Vorschau, rechts die erkannten Felder).
-     - Angezeigt werden mindestens: **Gesamtbetrag des Bons/der Rechnung**, **Warengruppe / Verwendungszweck** (grob: wofür das Geld ausgegeben wurde), plus ggf. Datum, Händler/Aussteller, Währung/MwSt.
-     - Der Nutzer kann falsche Erkennungen sofort **manuell korrigieren**, bestätigen und zum nächsten PDF springen – oder einzelne PDFs überspringen ("Skip").
-- Die Typen für diesen Workflow sind bereits in `src/types/models.ts` (`ReceiptExtraction`, `ReceiptReviewStatus`, `CoverSheetSummary`) vordefiniert, und im UI zeigt Step 2 bereits eine interaktive Vorschau des geplanten Prüfassistenten.
+---
 
-### Phase 3: Übersichtsliste als Deckblatt vor dem PDF
-- **Vorlage beim Nutzer vorhanden:** Der Nutzer hat bereits eine bestehende Vorlage für die Übersichtsliste, die er später noch heraussuchen und bereitstellen wird (Form/Layout der Tabelle und Spalten wird dann exakt nach dieser Vorlage umgesetzt!).
-- **Ablauf nach Abschluss von Step 2:**
-  - Sobald alle Belege geprüft oder durchgeskippt wurden, wird aus allen Daten eine **Übersichtsliste** (Einzelposten, Summen nach Warengruppe/Zweck, Gesamtsumme) erzeugt.
-  - Diese Übersichtsliste wird als **Deckblatt (erste Seite(n)) direkt VOR alle zusammengefügten PDFs angeheftet** (inkl. Lesezeichen/Verlinkung zu den einzelnen Belegen).
-  - Optional: Export der Übersichtstabelle zusätzlich als `.xlsx` / `.csv`.
+## 4. Zusätzliches PDF-Werkzeug & Papierkorb
+- Neben Dashboard, BAAB-Übersicht und Einstellungen bleibt der generische PDF-Zusammenführer als eigener Menüpunkt **„PDF-Werkzeug“** in der Seitenleiste erhalten:
+  - Dokument-Ansicht und **Seiten-Modus (Frei sortieren)** zum Drag-&-Drop-Sortieren einzelner Seiten über mehrere PDFs hinweg (`mergeFlatPagesToPdf`)
+  - **Leerseiten erkennen & abwählen** (`detectBlankPagesInPdf`)
+  - **Seiten einzeln speichern (Split)** (`extractIndividualPagesAsPdfs` + `ejs:save-split-pdfs`)
+- Gelöschte Belege landen im App-internen **Papierkorb** (`<rootDir>/_Papierkorb/` + `.trash_index.json`) und können über den Menüpunkt **„Papierkorb“** inkl. `.abrechnung_meta.json` wiederhergestellt oder endgültig geleert werden.
 
-### Phase 4: Weitere geplante Features (vom Nutzer angedeutet)
-- Weitere Funktionen kommen nach der Beleg-Analyse & Deckblatt-Vorlage hinzu (Details folgen vom Nutzer in späteren Iterationen).
-- Automatisierte GitHub-Actions Builds für Mac (`.dmg`) und Windows (`.exe`) Releases.
+---
+
+## 5. Wichtige Erkenntnisse aus den Beispiel-PDFs (`Beispiele/`)
+- In `2026_Herbst_Gesamtrechnung.pdf` steht bei mehrseitigen Rechnungen (z. B. METRO) das Datum auf Seite 1, der Gesamtbetrag (`668,79 €`) aber erst auf Seite 3, und es kommen leere Scan-Rückseiten vor (Seite 6).
+- Konsequenz: Cloud-KI muss mehrseitige PDFs vollständig auswerten, und im Review-Screen bleibt die Einzelseiten-Abwahl/Drehung erhalten.
+- **Originalgröße statt Aufblähen (`pageScaleMode: 'receipt'`):** Kleinformatige PDF-Seiten und schmale Kassenbon-Fotos (Standardbreite max. `250pt`) werden standardmäßig wie aufgeklebt oben links auf eine weiße DIN-A4-Seite (`595.28 × 841.89 pt`) gesetzt; im Split-View-Review kann pro Beleg auf `fit-a4` (`Auf A4 füllen`) umgeschaltet sowie von `50%` bis `250%` gezoomt werden.
+- Der Kostenstellen-Stempelkasten (weißer Hintergrund, nur Kostenstelle + Unterschrift-PNG, keine Belegnummer) wird beim Export **nur auf Seite 1** jeder einzelnen Rechnung an der im Review per Drag & Drop gewählten Position (Standard: oben rechts) aufgedruckt, lässt sich über `StampPosition.scale` (0.6×–2.0×) skalieren und pro Beleg ein-/ausblenden (`stampEnabled`). Über **Abdeckfelder (`CoverBox`)** lassen sich unerwünschte Stellen (z. B. fremde Unterschriften) auf jeder Seite weiß oder im per **Colorpicker / Pipette** aufgenommenen Papierton überdecken (vor dem Stempel gezeichnet).
+- **Dateinamen-Konvention & Bestätigung (`ExportConfirmModal`):** Vor der Erstellung öffnet sich ein Bestätigungsdialog mit editierbarem Vorschlag: `<Jahr>_fertige_Abrechnung_<Freizeitname>` für **Quittung** & **BAVO** bzw. `<DatumFrühesterBon>-<DatumSpätesterBon>_Barabrechnung` für **BAAB**. Bei nur **1 Beleg** bietet eine Checkbox das Weglassen des Übersichts-Deckblatts (`skipCoverSheet`, bei Quittungen standardmäßig aktiv).
