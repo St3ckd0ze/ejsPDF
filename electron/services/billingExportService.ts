@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import {
   PDFDocument,
+  PDFEmbeddedPage,
   PDFFont,
   PDFHexString,
   PDFImage,
@@ -18,6 +19,8 @@ import type {
   AppSettings,
   BillingExportRequest,
   BillingExportResult,
+  BillingHistoryEntry,
+  BillingHistoryReceiptRecord,
   CoverBox,
   CoverSheetDocument,
   LoadedMediaResult,
@@ -26,6 +29,7 @@ import type {
   ReceiptMetaEntry,
   StampPosition,
 } from '../types';
+import { appendBillingHistoryEntry } from './billingHistoryService';
 import { generateCoverSheetWorkbookBuffer } from './excelExportService';
 import { loadMediaFile } from './mediaService';
 import {
@@ -124,12 +128,13 @@ function addImagePageToA4(
     if (rotation === 0) {
       page.drawImage(image, { x: leftX, y: bottomY, width: drawW, height: drawH });
     } else if (rotation === 90) {
+      // UI 90° im Uhrzeigersinn -> pdf-lib rotate ist gegen den Uhrzeigersinn (-90°)
       page.drawImage(image, {
-        x: leftX + drawH,
-        y: bottomY,
+        x: leftX,
+        y: bottomY + drawW,
         width: drawW,
         height: drawH,
-        rotate: degrees(90),
+        rotate: degrees(-90),
       });
     } else if (rotation === 180) {
       page.drawImage(image, {
@@ -141,11 +146,11 @@ function addImagePageToA4(
       });
     } else {
       page.drawImage(image, {
-        x: leftX,
-        y: bottomY + drawW,
+        x: leftX + drawH,
+        y: bottomY,
         width: drawW,
         height: drawH,
-        rotate: degrees(270),
+        rotate: degrees(90),
       });
     }
 
@@ -172,11 +177,11 @@ function addImagePageToA4(
     });
   } else if (rotation === 90) {
     page.drawImage(image, {
-      x: (pageWidth - drawHeight) / 2 + drawHeight,
-      y: (pageHeight - drawWidth) / 2,
+      x: (pageWidth - drawHeight) / 2,
+      y: (pageHeight + drawWidth) / 2,
       width: drawWidth,
       height: drawHeight,
-      rotate: degrees(90),
+      rotate: degrees(-90),
     });
   } else if (rotation === 180) {
     page.drawImage(image, {
@@ -188,15 +193,66 @@ function addImagePageToA4(
     });
   } else {
     page.drawImage(image, {
-      x: (pageWidth - drawHeight) / 2,
-      y: (pageHeight + drawWidth) / 2,
+      x: (pageWidth + drawHeight) / 2,
+      y: (pageHeight - drawWidth) / 2,
       width: drawWidth,
       height: drawHeight,
-      rotate: degrees(270),
+      rotate: degrees(90),
     });
   }
 
   return page;
+}
+
+async function safeEmbedPage(
+  mergedPdf: PDFDocument,
+  srcPage: PDFPage,
+): Promise<PDFEmbeddedPage | null> {
+  const { Contents } = srcPage.node.normalizedEntries();
+  if (!Contents) {
+    return null;
+  }
+  return mergedPdf.embedPage(srcPage);
+}
+
+function drawEmbeddedPageClockwise(
+  targetPage: PDFPage,
+  embedded: PDFEmbeddedPage,
+  leftX: number,
+  bottomY: number,
+  rotation: number,
+): void {
+  const rot = normalizeRotation(rotation);
+  const embW = embedded.width;
+  const embH = embedded.height;
+
+  if (rot === 0) {
+    targetPage.drawPage(embedded, { x: leftX, y: bottomY, width: embW, height: embH });
+  } else if (rot === 90) {
+    targetPage.drawPage(embedded, {
+      x: leftX,
+      y: bottomY + embW,
+      width: embW,
+      height: embH,
+      rotate: degrees(-90),
+    });
+  } else if (rot === 180) {
+    targetPage.drawPage(embedded, {
+      x: leftX + embW,
+      y: bottomY + embH,
+      width: embW,
+      height: embH,
+      rotate: degrees(180),
+    });
+  } else {
+    targetPage.drawPage(embedded, {
+      x: leftX + embH,
+      y: bottomY,
+      width: embW,
+      height: embH,
+      rotate: degrees(90),
+    });
+  }
 }
 
 function drawStampOnPage(params: {
@@ -394,31 +450,49 @@ export async function assembleBillingPdf(params: {
         const { width: srcW, height: srcH } = srcPage.getSize();
         const extraRot = receipt.pageRotations?.[pageNum1Based] ?? 0;
         const totalRot = normalizeRotation(srcPage.getRotation().angle + extraRot);
+        const isQuarterTurn = totalRot === 90 || totalRot === 270;
+        const visW = isQuarterTurn ? srcH : srcW;
+        const visH = isQuarterTurn ? srcW : srcH;
         const isSmallThanA4 =
           scaleMode === 'receipt' &&
-          srcW <= A4_WIDTH_PT - 32 &&
-          srcH <= A4_HEIGHT_PT - 32 &&
-          (srcW < 550 || srcH < 790) &&
-          totalRot === 0;
+          visW <= A4_WIDTH_PT - 32 &&
+          visH <= A4_HEIGHT_PT - 32 &&
+          (visW < 550 || visH < 790);
 
         let added: PDFPage;
         if (isSmallThanA4) {
-          // Kleiner PDF-Bon 1:1 oben links auf weißes DIN A4 "aufkleben"
+          // Kleiner PDF-Bon 1:1 oben links auf weißes DIN A4 (Rotation 0°) "aufkleben"
           const a4Page = mergedPdf.addPage([A4_WIDTH_PT, A4_HEIGHT_PT]);
-          const embedded = await mergedPdf.embedPage(srcPage);
-          const margin = 28;
-          a4Page.drawPage(embedded, {
-            x: margin,
-            y: A4_HEIGHT_PT - margin - srcH,
-            width: srcW,
-            height: srcH,
-          });
+          const embedded = await safeEmbedPage(mergedPdf, srcPage);
+          if (embedded) {
+            const embVisW = isQuarterTurn ? embedded.height : embedded.width;
+            const embVisH = isQuarterTurn ? embedded.width : embedded.height;
+            const margin = 28;
+            const clampedLeft = Math.max(margin, Math.min(margin, A4_WIDTH_PT - embVisW));
+            drawEmbeddedPageClockwise(
+              a4Page,
+              embedded,
+              clampedLeft,
+              A4_HEIGHT_PT - margin - embVisH,
+              totalRot,
+            );
+          }
           added = a4Page;
+        } else if (totalRot !== 0) {
+          // Gedrehte PDF-Seite physisch mit 0°-Seitenorientierung einbetten,
+          // damit Abdeckfelder & Stempel stets aufrecht sitzen (nie seitlich)
+          const embedded = await safeEmbedPage(mergedPdf, srcPage);
+          if (embedded) {
+            const embVisW = isQuarterTurn ? embedded.height : embedded.width;
+            const embVisH = isQuarterTurn ? embedded.width : embedded.height;
+            const uprightPage = mergedPdf.addPage([embVisW, embVisH]);
+            drawEmbeddedPageClockwise(uprightPage, embedded, 0, 0, totalRot);
+            added = uprightPage;
+          } else {
+            added = mergedPdf.addPage([visW, visH]);
+          }
         } else {
           const [copiedPage] = await mergedPdf.copyPages(sourcePdf, [pageNum1Based - 1]);
-          if (extraRot !== 0) {
-            copiedPage.setRotation(degrees(totalRot));
-          }
           added = mergedPdf.addPage(copiedPage);
         }
 
@@ -705,11 +779,21 @@ export async function exportBillingSession(params: {
 
   let renamedCount = 0;
   const nowIso = now.toISOString();
+  const historyRecords: BillingHistoryReceiptRecord[] = [];
+  let previousQuittungMeta: BillingHistoryEntry['previousQuittungMeta'];
 
   for (const [yearDirPath, yearReceipts] of grouped.entries()) {
     const meta = await readYearMeta(yearDirPath);
 
     if (request.mode === 'QUITTUNG' && (!request.yearDirPath || request.yearDirPath === yearDirPath)) {
+      if (!previousQuittungMeta) {
+        previousQuittungMeta = {
+          yearDirPath,
+          quittungCreatedAt: meta.quittungCreatedAt,
+          quittungOutputFile: meta.quittungOutputFile,
+          quittungBilledCount: meta.quittungBilledCount,
+        };
+      }
       meta.quittungCreatedAt = nowIso;
       meta.quittungOutputFile = pdfFileName;
       meta.quittungBilledCount = request.receipts.length;
@@ -723,6 +807,7 @@ export async function exportBillingSession(params: {
       const existing = findReceiptMeta(meta, r.relativeToYear, sha256, fileName, bucket);
 
       let finalRelative = r.relativeToYear;
+      let wasRenamed = false;
       const shouldMarkDone =
         request.mode === 'BAAB' ||
         request.mode === 'BAVO' ||
@@ -742,6 +827,7 @@ export async function exportBillingSession(params: {
         await fs.rename(currentFullPath, targetPath);
         finalRelative = path.relative(yearDirPath, targetPath).split(path.sep).join('/');
         renamedCount += 1;
+        wasRenamed = true;
       }
 
       if (existing && existing.key !== finalRelative) {
@@ -756,9 +842,21 @@ export async function exportBillingSession(params: {
         originalFileName: stripDonePrefix(fileName),
         sha256,
         bucket,
-        status: 'open',
+        status: /^erledigt_/i.test(fileName) ? 'done' : 'open',
         updatedAt: nowIso,
       };
+
+      historyRecords.push({
+        yearDirPath,
+        relativeToYearBefore: r.relativeToYear,
+        relativeToYearAfter: finalRelative,
+        originalFileName: stripDonePrefix(fileName),
+        sha256: sha256 || prevEntry.sha256,
+        bucket,
+        wasRenamed,
+        previousStatus: prevEntry.status,
+        previousStatusExplicit: prevEntry.statusExplicit,
+      });
 
       const billedIn = [...(prevEntry.billedIn ?? [])];
       billedIn.push({
@@ -793,7 +891,26 @@ export async function exportBillingSession(params: {
     await writeYearMeta(yearDirPath, meta);
   }
 
+  const historyId = `hist_${Date.now()}_${Math.random().toString(16).slice(2, 7)}`;
+  const historyEntry: BillingHistoryEntry = {
+    id: historyId,
+    createdAt: nowIso,
+    mode: request.mode,
+    projectDisplayName: request.projectDisplayName,
+    year: request.year,
+    yearDirPath: request.yearDirPath,
+    pdfFileName,
+    pdfPath,
+    excelPath,
+    billedCount: request.receipts.length,
+    totalAmount,
+    receipts: historyRecords,
+    ...(previousQuittungMeta ? { previousQuittungMeta } : {}),
+  };
+  await appendBillingHistoryEntry(settings, historyEntry);
+
   return {
+    historyId,
     pdfPath,
     excelPath,
     billedCount: request.receipts.length,

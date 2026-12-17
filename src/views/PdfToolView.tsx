@@ -39,6 +39,7 @@ import {
 } from '../services/fileSystemBridge';
 import {
   cacheDocumentBytes,
+  clearAllRenderCaches,
   clearDocumentRenderCache,
   createImageDataUrl,
   getCachedDocumentBytes,
@@ -84,7 +85,11 @@ function rotateAngle(current: PageRotation, delta: 90 | -90): PageRotation {
   return next as PageRotation;
 }
 
-export function PdfToolView() {
+interface PdfToolViewProps {
+  onFilesSaved?: () => Promise<void>;
+}
+
+export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   const [subTab, setSubTab] = useState<'edit' | 'export'>('edit');
   const [editorMode, setEditorMode] = useState<'docs' | 'pages'>('docs');
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -644,6 +649,8 @@ export function PdfToolView() {
       const defaultDir = sourceDirs[0] || documents[0]?.rootFolder;
       const res = await saveSplitPdfFiles(defaultDir, splitFiles);
       if (!res.canceled && res.targetDir) {
+        clearAllRenderCaches();
+        await onFilesSaved?.();
         setActionBanner(
           `${res.savedPaths.length} Einzelseiten wurden als separate PDFs gespeichert unter: ${res.targetDir}`,
         );
@@ -708,6 +715,8 @@ export function PdfToolView() {
       const defaultDir = sourceDirs[0] || documents[0]?.rootFolder;
       const result = await saveMergedPdf(pdfBytes, defaultDir, buildDefaultExportFileName());
       if (!result.canceled && result.savedPath) {
+        clearAllRenderCaches();
+        await onFilesSaved?.();
         setLastSavedPath(result.savedPath);
       }
     } catch (err) {

@@ -4,6 +4,8 @@
 
 ```text
 ejsPDF/
+├── .github/workflows/
+│   └── release.yml           # GitHub Actions Release-Build für Windows & macOS bei Tag v*
 ├── AGENTS.md                 # Einstiegspunkt & Regeln für KI-Assistenten
 ├── SPEC.md                   # Verbindliche Produktspezifikation
 ├── build/
@@ -30,7 +32,10 @@ ejsPDF/
 │       ├── coverSheetHtml.ts # Exaktes Deckblatt-HTML/CSS nach Excel-Vorlage
 │       ├── coverSheetPdfService.ts # Verstecktes BrowserWindow printToPDF für Deckblatt
 │       ├── excelExportService.ts # Nativer .xlsx-Export via exceljs
-│       ├── billingExportService.ts # Stempel-Merge, Bon-A4-Platzierung, Bookmarks & Output
+│       ├── billingExportService.ts # Stempel-Merge, physisch aufrechte Rotation, Bon-A4-Platzierung & Output
+│       ├── billingHistoryService.ts # Verlauf fertiger Abrechnungen (`.abrechnungen_history.json`) & Voll-Undo
+│       ├── updaterService.ts # Windows Auto-Update (`electron-updater`) & GitHub Release-Prüfung
+│       ├── versionUtils.ts   # Semver-Vergleich ohne Electron-Abhängigkeit
 │       ├── mediaService.ts   # HEIC-zu-JPEG-Konvertierung & Medien-Cache
 │       └── __tests__/        # Unit-Tests für Workspace, Trash, Metadaten, KI, Excel, Export
 ├── src/
@@ -38,7 +43,8 @@ ejsPDF/
 │   │   └── ejs-logo.png      # Eingebettetes EJS-Logo für Sidebar
 │   ├── types/
 │   │   ├── models.ts         # PDF-Werkzeug-Modelle
-│   │   └── accounting.ts     # Abrechnungs-, Workspace-, Meta-, Settings- & Trash-Typen
+│   │   ├── accounting.ts     # Abrechnungs-, Historien-, Workspace-, Meta-, Settings- & Trash-Typen
+│   │   └── updater.ts        # AppUpdateState & UpdaterDesktopApi
 │   ├── data/
 │   │   └── costCenterPresets.ts # Bekannte Kostenstellen 2026 & 2027
 │   ├── utils/
@@ -47,6 +53,7 @@ ejsPDF/
 │   │   └── dateUtils.ts      # Datums-Parser/Validator & Monatsraster für DatePicker
 │   ├── services/
 │   │   ├── accountingBridge.ts # Frontend-Wrapper für `window.accountingApi`
+│   │   ├── updaterBridge.ts  # Frontend-Wrapper für `window.updaterApi`
 │   │   ├── aiClientHelper.ts # Smart-Vorbereitung (PDF-Text / 1800px-JPEG) + Multi-Beleg-Batch
 │   │   ├── fileSystemBridge.ts # Frontend-Wrapper für `window.ejsApi` + Web-Fallback
 │   │   ├── pdfBlankDetector.ts # Automatische Erkennung rein weißer PDF-Seiten
@@ -54,7 +61,7 @@ ejsPDF/
 │   │   ├── pdfRenderer.ts    # pdfjs-dist Renderer & zeilenweiser Text-Layer-Extraktor
 │   │   └── documentSorting.ts# Sortier- & Formatierungs-Helfer
 │   ├── components/
-│   │   ├── common/DatePicker.tsx # Segmentiertes Datum (TT.MM.JJJJ) + Kalender-Popover
+│   │   ├── common/           # DatePicker, BillingHistoryCard, ErrorBoundary
 │   │   ├── layout/Sidebar.tsx# Hauptnavigation (Dashboard, BAAB, PDF-Werkzeug, Papierkorb, Einstellungen)
 │   │   ├── modals/           # CreateProjectModal, CreateYearModal, ReceiptPreviewModal, ExportConfirmModal
 │   │   ├── review/           # ReceiptCanvasPreview (Zoom 250%, Bon/A4, Stempel aus/an, Abdeckfelder + Pipette)
@@ -77,7 +84,10 @@ ejsPDF/
 
 ### `window.accountingApi` (Abrechnungs-Suite)
 - **Einstellungen:** `settings:get`, `settings:update`, `settings:pick-root-dir`, `settings:pick-output-dir-root`, `settings:pick-signature`, `settings:remove-signature`, `settings:test-ai`, `settings:list-ai-models`
-- **Workspace, Papierkorb, Kostenstellen & Belege:** `accounting:scan-workspace`, `accounting:create-category`, `accounting:delete-category`, `accounting:create-project`, `accounting:create-year`, `accounting:update-year-cost-center`, `accounting:update-year-advance`, `accounting:get-cost-centers`, `accounting:save-cost-centers`, `accounting:rename-receipt`, `accounting:move-receipt`, `accounting:delete-receipt`, `accounting:set-receipt-status`, `accounting:pick-receipt-files`, `accounting:add-files`, `accounting:load-media`, `accounting:update-receipts-meta`, `accounting:extract-receipt-ai`, `accounting:extract-receipts-batch-ai`, `accounting:export-billing`, `accounting:list-trash`, `accounting:restore-trash-item`, `accounting:purge-trash-item`, `accounting:empty-trash`
+- **Workspace, Papierkorb, Kostenstellen & Belege:** `accounting:scan-workspace`, `accounting:create-category`, `accounting:delete-category`, `accounting:create-project`, `accounting:create-year`, `accounting:update-year-cost-center`, `accounting:update-year-advance`, `accounting:get-cost-centers`, `accounting:save-cost-centers`, `accounting:rename-receipt`, `accounting:move-receipt`, `accounting:delete-receipt`, `accounting:set-receipt-status`, `accounting:pick-receipt-files`, `accounting:add-files`, `accounting:load-media`, `accounting:update-receipts-meta`, `accounting:extract-receipt-ai`, `accounting:extract-receipts-batch-ai`, `accounting:export-billing`, `accounting:list-billing-history`, `accounting:undo-billing`, `accounting:list-trash`, `accounting:restore-trash-item`, `accounting:purge-trash-item`, `accounting:empty-trash`
+
+### `window.updaterApi` (Updates & Version)
+- `updater:get-state`, `updater:check`, `updater:download`, `updater:install`, `updater:open-release-page`, Event `updater:status-changed`
 
 ### `window.ejsApi` (Freies PDF-Werkzeug & Datei-Utilities)
 - `ejs:select-directories`, `ejs:select-files`, `ejs:scan-paths`, `ejs:read-file`, `ejs:save-pdf`, `ejs:save-split-pdfs`, `ejs:open-path`, `ejs:show-in-folder`

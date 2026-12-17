@@ -16,10 +16,12 @@ import {
 } from 'lucide-react';
 import type {
   AppSettings,
+  BillingHistoryEntry,
   BillingSession,
   CategoryName,
   ReceiptMetaPatch,
   ScannedReceiptItem,
+  UndoBillingResult,
   WorkspaceScanResult,
 } from '../types/accounting';
 import { formatBytes, formatDateShort } from '../services/documentSorting';
@@ -27,10 +29,13 @@ import { saveReceiptsMetadata } from '../services/accountingBridge';
 import { extractReceiptsBatchForUi } from '../services/aiClientHelper';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { formatEuro } from '../utils/currency';
+import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
 
 interface BaabOverviewViewProps {
   settings: AppSettings;
   workspace: WorkspaceScanResult;
+  billingHistory: BillingHistoryEntry[];
+  onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   onOpenProjectYear: (projectDirPath: string, year: string) => void;
   onGoToDashboard: () => void;
   onPreviewReceipt: (receipt: ScannedReceiptItem) => void;
@@ -41,6 +46,8 @@ interface BaabOverviewViewProps {
 export function BaabOverviewView({
   settings,
   workspace,
+  billingHistory,
+  onUndoBilling,
   onOpenProjectYear,
   onGoToDashboard,
   onPreviewReceipt,
@@ -520,6 +527,12 @@ export function BaabOverviewView({
           </button>
         </div>
       )}
+
+      <BillingHistoryCard
+        entries={billingHistory.filter((e) => e.mode === 'BAAB')}
+        title="Erstellte Barabrechnungen (BAAB)"
+        onUndoBilling={onUndoBilling}
+      />
     </div>
   );
 }

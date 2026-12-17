@@ -158,6 +158,7 @@ async function scanBucketDirectory(params: {
     const sha256 = await computeFileSha256(fullPath);
     const matched = findReceiptMeta(yearMeta, relativeToYear, sha256, entry.name, bucket);
     const metaEntry = matched?.entry;
+    const fileContentChanged = Boolean(metaEntry?.sha256 && sha256 && metaEntry.sha256 !== sha256);
 
     let status: ReceiptStatus = 'open';
     if (metaEntry?.statusExplicit) {
@@ -197,8 +198,8 @@ async function scanBucketDirectory(params: {
       coverBoxes: Array.isArray(metaEntry?.coverBoxes) ? metaEntry.coverBoxes : [],
       pageScaleMode: metaEntry?.pageScaleMode ?? 'receipt',
       billedIn: metaEntry?.billedIn ?? [],
-      selectedPages: metaEntry?.selectedPages,
-      pageRotations: metaEntry?.pageRotations,
+      selectedPages: fileContentChanged ? undefined : metaEntry?.selectedPages,
+      pageRotations: fileContentChanged ? undefined : metaEntry?.pageRotations,
     });
   }
 

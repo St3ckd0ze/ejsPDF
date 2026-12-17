@@ -60,5 +60,12 @@
 - [x] Abgerundetes 1024×1024 Squircle-App-Icon für macOS & Windows (`scripts/generate-icon.py`, `build/icon.png`)
 - [x] Git-Push-Regel in `AGENTS.md`, `Beispiele/` in `.gitignore` & vollständiger Push auf `origin/main`
 
+## Meilenstein 7: Orientierungs-Fixes, Abrechnungs-Undo & Windows-Auto-Update (`v0.2.0`) (ABGESCHLOSSEN)
+- [x] Fix für leeren Bildschirm bei „Projekt anlegen“ (Hook-Reihenfolge in `CreateProjectModal.tsx`), globaler `ErrorBoundary` & AST-Regressionstest (`reactHooksOrder.test.ts`)
+- [x] Gedrehte PDFs & Bilder physisch aufrecht (`0°`) einbetten, damit Stempel & Abdeckfelder niemals seitlich sitzen (`billingExportService.ts`, `pdfMerger.ts`, `ReceiptCanvasPreview.tsx`)
+- [x] Cache-Invalidierung (`sha256`/`mtimeMs` + `clearAllRenderCaches()` + automatisches Zurücksetzen veralteter `pageRotations` bei Dateiänderung in `workspaceService.ts`) nach PDF-Werkzeug-Bearbeitung
+- [x] Vollständiges **Abrechnungs-Undo** über `.abrechnungen_history.json` (`billingHistoryService.ts`, `BillingHistoryCard.tsx`, Direkt-Undo im Export-Banner)
+- [x] **Windows Auto-Updater** (`electron-updater` + `updaterService.ts` + GitHub Actions `.github/workflows/release.yml`), „Updates suchen“-Button in Sidebar & Einstellungen, dynamische Versionsnummer & neutrale Build-Namen (`ejsPDF-Setup.exe` / `ejsPDF.exe`)
+
 ## Optional / Nächste Schritte
 - [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)

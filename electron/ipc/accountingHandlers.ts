@@ -25,6 +25,7 @@ import {
 } from '../services/aiExtractionService';
 import { listAvailableAiModels, testAiConnection } from '../services/aiTestService';
 import { exportBillingSession } from '../services/billingExportService';
+import { listBillingHistory, undoBillingExport } from '../services/billingHistoryService';
 import { renderCoverSheetPdf } from '../services/coverSheetPdfService';
 import { loadMediaFile } from '../services/mediaService';
 import {
@@ -399,4 +400,14 @@ export function registerAccountingIpcHandlers(): void {
       });
     },
   );
+
+  ipcMain.handle('accounting:list-billing-history', async () => {
+    const settings = await getSettings();
+    return listBillingHistory(settings);
+  });
+
+  ipcMain.handle('accounting:undo-billing', async (_event, historyId: string) => {
+    const settings = await getSettings();
+    return undoBillingExport(historyId, settings);
+  });
 }

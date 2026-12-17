@@ -80,6 +80,7 @@ export function ReceiptCanvasPreview({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [rawImageUrl, setRawImageUrl] = useState<string | null>(null);
   const [convertedFromHeic, setConvertedFromHeic] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCount, setPageCount] = useState(1);
@@ -135,10 +136,13 @@ export function ReceiptCanvasPreview({
     origHeightPercent: number;
   } | null>(null);
 
+  const renderDocKey = `${receipt.id}::${receipt.sha256 || receipt.mtimeMs}`;
+
   useEffect(() => {
     setPageNumber(1);
     setPageCount(1);
     setPreviewUrl(null);
+    setRawImageUrl(null);
     setPdfBytes(null);
     setConvertedFromHeic(false);
     setNaturalSize(null);
@@ -146,7 +150,7 @@ export function ReceiptCanvasPreview({
     setToolMode('none');
     setSelectedCoverId(null);
     setDraftCoverBox(null);
-  }, [receipt.filePath]);
+  }, [receipt.filePath, receipt.mtimeMs, receipt.sha256]);
 
   const activeSelectedPages =
     selectedPages && selectedPages.length > 0
@@ -171,12 +175,14 @@ export function ReceiptCanvasPreview({
         setConvertedFromHeic(media.convertedFromHeic);
 
         if (media.mimeType === 'application/pdf') {
+          setRawImageUrl(null);
           setPdfBytes(bytes);
-          const count = await getPdfPageCount(receipt.id, bytes);
+          const count = await getPdfPageCount(renderDocKey, bytes);
           if (!cancelled) setPageCount(count);
         } else {
+          setPdfBytes(null);
           const ext = media.mimeType === 'image/png' ? '.png' : '.jpg';
-          setPreviewUrl(createImageDataUrl(bytes, ext));
+          setRawImageUrl(createImageDataUrl(bytes, ext));
           setPageCount(1);
         }
       } catch (err) {
@@ -194,7 +200,54 @@ export function ReceiptCanvasPreview({
     return () => {
       cancelled = true;
     };
-  }, [receipt.filePath, receipt.id]);
+  }, [receipt.filePath, renderDocKey]);
+
+  useEffect(() => {
+    if (!rawImageUrl) return;
+    if (currentPageRotation === 0) {
+      setPreviewUrl(rawImageUrl);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      const isQuarter = currentPageRotation === 90 || currentPageRotation === 270;
+      const canvas = document.createElement('canvas');
+      canvas.width = isQuarter ? img.naturalHeight : img.naturalWidth;
+      canvas.height = isQuarter ? img.naturalWidth : img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        setPreviewUrl(rawImageUrl);
+        return;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      if (currentPageRotation === 90) {
+        ctx.translate(canvas.width, 0);
+        ctx.rotate(Math.PI / 2);
+      } else if (currentPageRotation === 180) {
+        ctx.translate(canvas.width, canvas.height);
+        ctx.rotate(Math.PI);
+      } else if (currentPageRotation === 270) {
+        ctx.translate(0, canvas.height);
+        ctx.rotate(-Math.PI / 2);
+      }
+      ctx.drawImage(img, 0, 0);
+      ctx.restore();
+      setPreviewUrl(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => {
+      if (!cancelled) setPreviewUrl(rawImageUrl);
+    };
+    img.src = rawImageUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPageRotation, rawImageUrl]);
 
   useEffect(() => {
     if (!pdfBytes) return;
@@ -204,7 +257,7 @@ export function ReceiptCanvasPreview({
     const renderPage = async () => {
       try {
         const rendered = await renderPdfPageToDataUrl(
-          receipt.id,
+          renderDocKey,
           pdfBytes,
           pageNumber,
           2.0,
@@ -227,7 +280,7 @@ export function ReceiptCanvasPreview({
     return () => {
       cancelled = true;
     };
-  }, [currentPageRotation, pageNumber, pdfBytes, receipt.id]);
+  }, [currentPageRotation, pageNumber, pdfBytes, renderDocKey]);
 
   const toggleCurrentPageIncluded = () => {
     const allPages = Array.from({ length: pageCount }, (_, i) => i + 1);
@@ -384,12 +437,10 @@ export function ReceiptCanvasPreview({
     const relY = Math.max(0, Math.min(1, (clientY - imgRect.top) / imgRect.height));
 
     const canvas = document.createElement('canvas');
-    const rot = receipt.fileType === 'pdf' ? 0 : currentPageRotation;
-    const isQuarter = rot === 90 || rot === 270;
-    const cw = Math.min(800, isQuarter ? imgEl.naturalHeight : imgEl.naturalWidth);
+    const cw = Math.min(800, imgEl.naturalWidth);
     const ch = Math.min(
       1150,
-      Math.round((cw / Math.max(1, isQuarter ? imgEl.naturalHeight : imgEl.naturalWidth)) * (isQuarter ? imgEl.naturalWidth : imgEl.naturalHeight)),
+      Math.round((cw / Math.max(1, imgEl.naturalWidth)) * imgEl.naturalHeight),
     );
     canvas.width = Math.max(1, cw);
     canvas.height = Math.max(1, ch);
@@ -398,24 +449,7 @@ export function ReceiptCanvasPreview({
     if (!ctx) return '#ffffff';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.save();
-    if (rot === 90) {
-      ctx.translate(canvas.width, 0);
-      ctx.rotate(Math.PI / 2);
-      ctx.drawImage(imgEl, 0, 0, canvas.height, canvas.width);
-    } else if (rot === 180) {
-      ctx.translate(canvas.width, canvas.height);
-      ctx.rotate(Math.PI);
-      ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
-    } else if (rot === 270) {
-      ctx.translate(0, canvas.height);
-      ctx.rotate(-Math.PI / 2);
-      ctx.drawImage(imgEl, 0, 0, canvas.height, canvas.width);
-    } else {
-      ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
-    }
-    ctx.restore();
+    ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
 
     const cx = Math.max(0, Math.min(canvas.width - 1, Math.round(relX * (canvas.width - 1))));
     const cy = Math.max(0, Math.min(canvas.height - 1, Math.round(relY * (canvas.height - 1))));
@@ -921,9 +955,6 @@ export function ReceiptCanvasPreview({
               className={clsx(
                 'block rounded bg-white transition-transform',
                 isNarrowImageReceipt ? 'max-h-full w-[44%] object-contain shadow-sm' : 'h-auto w-full',
-                receipt.fileType !== 'pdf' && currentPageRotation === 90 && 'rotate-90',
-                receipt.fileType !== 'pdf' && currentPageRotation === 180 && 'rotate-180',
-                receipt.fileType !== 'pdf' && currentPageRotation === 270 && '-rotate-90',
                 !isCurrentPageIncluded && 'opacity-40 ring-4 ring-rose-500/70',
               )}
             />

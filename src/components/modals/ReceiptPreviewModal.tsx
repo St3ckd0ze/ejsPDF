@@ -31,6 +31,8 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
   const [zoom, setZoom] = useState(1);
   const [cachedPdfBytes, setCachedPdfBytes] = useState<Uint8Array | null>(null);
 
+  const renderDocKey = receipt ? `${receipt.id}::${receipt.sha256 || receipt.mtimeMs}` : '';
+
   useEffect(() => {
     setPageNumber(1);
     setPageCount(1);
@@ -38,7 +40,7 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
     setPreviewUrl(null);
     setCachedPdfBytes(null);
     setConvertedFromHeic(false);
-  }, [receipt?.filePath]);
+  }, [receipt?.filePath, receipt?.mtimeMs, receipt?.sha256]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -58,10 +60,10 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
 
         if (media.mimeType === 'application/pdf') {
           setCachedPdfBytes(bytes);
-          const count = await getPdfPageCount(receipt.id, bytes);
+          const count = await getPdfPageCount(renderDocKey, bytes);
           if (cancelled) return;
           setPageCount(count);
-          const rendered = await renderPdfPageToDataUrl(receipt.id, bytes, 1, 2.0, false);
+          const rendered = await renderPdfPageToDataUrl(renderDocKey, bytes, 1, 2.0, false);
           if (!cancelled) setPreviewUrl(rendered.dataUrl);
         } else {
           const ext = media.mimeType === 'image/png' ? '.png' : '.jpg';
@@ -82,7 +84,7 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
     return () => {
       cancelled = true;
     };
-  }, [receipt]);
+  }, [receipt, renderDocKey]);
 
   useEffect(() => {
     if (!receipt || !cachedPdfBytes || pageCount <= 1) return;
@@ -93,7 +95,7 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
     const renderPage = async () => {
       try {
         const rendered = await renderPdfPageToDataUrl(
-          receipt.id,
+          renderDocKey,
           cachedPdfBytes,
           pageNumber,
           2.0,
@@ -115,7 +117,7 @@ export function ReceiptPreviewModal({ receipt, onClose }: ReceiptPreviewModalPro
     return () => {
       cancelled = true;
     };
-  }, [cachedPdfBytes, pageCount, pageNumber, receipt]);
+  }, [cachedPdfBytes, pageCount, pageNumber, receipt, renderDocKey]);
 
   useEffect(() => {
     if (!receipt) return;

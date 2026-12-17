@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Save, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Download,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   AppSettings,
+  BillingHistoryEntry,
   BillingSession,
   CostCenterEntry,
   CreateProjectInput,
@@ -9,8 +19,10 @@ import type {
   ScannedProjectNode,
   ScannedReceiptItem,
   TrashItem,
+  UndoBillingResult,
   WorkspaceScanResult,
 } from './types/accounting';
+import type { AppUpdateState } from './types/updater';
 import {
   createAccountingCategory,
   createAccountingProject,
@@ -20,11 +32,21 @@ import {
   getCostCenterRegistry,
   hasAccountingDesktopApi,
   listAppTrash,
+  listBillingHistory,
   pickWorkspaceRootDir,
   saveCostCenterRegistry,
   scanAccountingWorkspace,
+  undoBillingExport,
   updateAppSettings,
 } from './services/accountingBridge';
+import {
+  checkForAppUpdates,
+  downloadAppUpdate,
+  getAppUpdateState,
+  installAppUpdate,
+  openAppReleasePage,
+  subscribeToAppUpdateState,
+} from './services/updaterBridge';
 import { Sidebar, type NavSection } from './components/layout/Sidebar';
 import { DashboardView } from './views/DashboardView';
 import { ProjectYearDetailView } from './views/ProjectYearDetailView';
@@ -83,6 +105,15 @@ const INITIAL_WORKSPACE: WorkspaceScanResult = {
   },
 };
 
+const INITIAL_UPDATE_STATE: AppUpdateState = {
+  currentVersion: '0.2.0',
+  platform: 'web',
+  isPackaged: false,
+  isPortable: false,
+  canAutoUpdate: false,
+  phase: 'idle',
+};
+
 export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     const stored = localStorage.getItem('ejspdf-theme');
@@ -102,7 +133,11 @@ export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceScanResult>(INITIAL_WORKSPACE);
   const [costCenterEntries, setCostCenterEntries] = useState<CostCenterEntry[]>([]);
   const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
+  const [billingHistory, setBillingHistory] = useState<BillingHistoryEntry[]>([]);
   const [isScanning, setIsScanning] = useState(false);
+
+  const [updateState, setUpdateState] = useState<AppUpdateState>(INITIAL_UPDATE_STATE);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [createYearProject, setCreateYearProject] = useState<ScannedProjectNode | null>(null);
@@ -135,14 +170,16 @@ export default function App() {
   const refreshWorkspace = useCallback(async (customRootDir?: string) => {
     setIsScanning(true);
     try {
-      const [scan, trash, registry] = await Promise.all([
+      const [scan, trash, registry, history] = await Promise.all([
         scanAccountingWorkspace(customRootDir),
         listAppTrash(),
         getCostCenterRegistry(customRootDir),
+        listBillingHistory(),
       ]);
       setWorkspace(scan);
       setTrashItems(trash);
       setCostCenterEntries(registry);
+      setBillingHistory(history);
     } finally {
       setIsScanning(false);
     }
@@ -150,13 +187,22 @@ export default function App() {
 
   useEffect(() => {
     const init = async () => {
-      const loaded = await getAppSettings();
+      const [loaded, upd] = await Promise.all([getAppSettings(), getAppUpdateState()]);
       setSettings(loaded);
+      setUpdateState(upd);
       if (loaded.rootDir) {
         await refreshWorkspace(loaded.rootDir);
       }
     };
     void init();
+
+    const unsubscribe = subscribeToAppUpdateState((nextState) => {
+      setUpdateState(nextState);
+      if (nextState.phase === 'available' || nextState.phase === 'downloaded') {
+        setUpdateBannerDismissed(false);
+      }
+    });
+    return unsubscribe;
   }, [refreshWorkspace]);
 
   const handleSettingsUpdated = async (next: AppSettings) => {
@@ -237,6 +283,26 @@ export default function App() {
     setCostCenterEntries(saved);
   };
 
+  const handleUndoBilling = async (historyId: string): Promise<UndoBillingResult> => {
+    const res = await undoBillingExport(historyId);
+    await refreshWorkspace(settings.rootDir);
+    return res;
+  };
+
+  const handleCheckUpdates = async () => {
+    setUpdateBannerDismissed(false);
+    const next = await checkForAppUpdates();
+    setUpdateState(next);
+  };
+
+  const showUpdateBanner =
+    !updateBannerDismissed &&
+    (updateState.phase === 'available' ||
+      updateState.phase === 'downloading' ||
+      updateState.phase === 'downloaded' ||
+      updateState.phase === 'not-available' ||
+      updateState.phase === 'error');
+
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Sidebar
@@ -246,6 +312,8 @@ export default function App() {
         trashCount={trashItems.length}
         isScanning={isScanning}
         onRefreshWorkspace={() => void refreshWorkspace(settings.rootDir)}
+        updateState={updateState}
+        onCheckUpdates={() => void handleCheckUpdates()}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         hasRootDir={Boolean(settings.rootDir)}
@@ -253,6 +321,74 @@ export default function App() {
 
       <main className="flex-1 overflow-y-auto px-6 py-6">
         <div className={activeBillingSession ? 'mx-auto max-w-[1480px]' : 'mx-auto max-w-6xl'}>
+          {showUpdateBanner && (
+            <div
+              className={
+                updateState.phase === 'error'
+                  ? 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
+                  : updateState.phase === 'available' ||
+                      updateState.phase === 'downloading' ||
+                      updateState.phase === 'downloaded'
+                    ? 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+              }
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {updateState.phase === 'downloading' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 shrink-0" />
+                )}
+                <span>
+                  {updateState.message ||
+                    (updateState.phase === 'available'
+                      ? `Neue Version v${updateState.availableVersion} verfügbar!`
+                      : '')}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {updateState.phase === 'available' && updateState.canAutoUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => void downloadAppUpdate()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Jetzt herunterladen</span>
+                  </button>
+                )}
+                {updateState.phase === 'available' && !updateState.canAutoUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => void openAppReleasePage()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Auf GitHub laden</span>
+                  </button>
+                )}
+                {updateState.phase === 'downloaded' && (
+                  <button
+                    type="button"
+                    onClick={() => void installAppUpdate()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Neu starten &amp; installieren</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setUpdateBannerDismissed(true)}
+                  className="rounded-lg p-1 opacity-70 hover:opacity-100"
+                  title="Hinweis schließen"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeBillingSession ? (
             <BillingSessionView
               session={activeBillingSession}
@@ -265,6 +401,8 @@ export default function App() {
             <ProjectYearDetailView
               project={activeDetail.project}
               yearNode={activeDetail.yearNode}
+              billingHistory={billingHistory}
+              onUndoBilling={handleUndoBilling}
               onBack={() => setSelectedTarget(null)}
               onRefreshWorkspace={() => refreshWorkspace(settings.rootDir)}
               onPreviewReceipt={setPreviewReceipt}
@@ -274,6 +412,8 @@ export default function App() {
             <DashboardView
               settings={settings}
               workspace={workspace}
+              billingHistory={billingHistory}
+              onUndoBilling={handleUndoBilling}
               hasDesktopApi={hasAccountingDesktopApi()}
               onPickRootDirAndSave={handlePickRootDirAndSave}
               onNavigate={handleSelectNav}
@@ -289,6 +429,8 @@ export default function App() {
             <BaabOverviewView
               settings={settings}
               workspace={workspace}
+              billingHistory={billingHistory}
+              onUndoBilling={handleUndoBilling}
               onOpenProjectYear={handleOpenProjectYear}
               onGoToDashboard={() => handleSelectNav('dashboard')}
               onPreviewReceipt={setPreviewReceipt}
@@ -303,7 +445,7 @@ export default function App() {
               onSaveEntries={handleSaveCostCenters}
             />
           ) : activeNav === 'pdf-tool' ? (
-            <PdfToolView />
+            <PdfToolView onFilesSaved={() => refreshWorkspace(settings.rootDir)} />
           ) : activeNav === 'trash' ? (
             <TrashView
               items={trashItems}
@@ -316,6 +458,11 @@ export default function App() {
               settings={settings}
               onSettingsUpdated={handleSettingsUpdated}
               onDirtyChange={setSettingsDirty}
+              updateState={updateState}
+              onCheckUpdates={handleCheckUpdates}
+              onDownloadUpdate={downloadAppUpdate}
+              onInstallUpdate={installAppUpdate}
+              onOpenReleasePage={openAppReleasePage}
             />
           )}
         </div>

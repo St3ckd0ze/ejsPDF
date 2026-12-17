@@ -24,12 +24,14 @@ import {
 import clsx from 'clsx';
 import type {
   AppSettings,
+  BillingHistoryEntry,
   BillingSession,
   CategoryName,
   ReceiptMetaPatch,
   ScannedProjectNode,
   ScannedReceiptItem,
   ScannedYearNode,
+  UndoBillingResult,
   WorkspaceScanResult,
 } from '../types/accounting';
 import type { NavSection } from '../components/layout/Sidebar';
@@ -40,10 +42,13 @@ import {
 import { extractReceiptsBatchForUi } from '../services/aiClientHelper';
 import { formatEuro, parseGermanAmount } from '../utils/currency';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
+import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
 
 interface DashboardViewProps {
   settings: AppSettings;
   workspace: WorkspaceScanResult;
+  billingHistory: BillingHistoryEntry[];
+  onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   hasDesktopApi: boolean;
   onPickRootDirAndSave: () => Promise<void>;
   onNavigate: (nav: NavSection) => void;
@@ -61,6 +66,8 @@ const DEFAULT_CATEGORIES: CategoryName[] = ['Freizeiten', 'Projekte', 'Seminare'
 export function DashboardView({
   settings,
   workspace,
+  billingHistory,
+  onUndoBilling,
   hasDesktopApi,
   onPickRootDirAndSave,
   onNavigate,
@@ -1120,6 +1127,12 @@ export function DashboardView({
           ))}
         </div>
       )}
+
+      <BillingHistoryCard
+        entries={billingHistory}
+        title="Letzte fertige Abrechnungen"
+        onUndoBilling={onUndoBilling}
+      />
     </div>
   );
 }

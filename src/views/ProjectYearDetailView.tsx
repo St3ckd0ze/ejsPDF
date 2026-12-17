@@ -20,11 +20,13 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import type {
+  BillingHistoryEntry,
   BillingSession,
   ReceiptBucket,
   ScannedProjectNode,
   ScannedReceiptItem,
   ScannedYearNode,
+  UndoBillingResult,
 } from '../types/accounting';
 import {
   addFilesToProjectBucket,
@@ -39,10 +41,13 @@ import {
 import { formatBytes, formatDateShort } from '../services/documentSorting';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { formatEuro, parseGermanAmount } from '../utils/currency';
+import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
 
 interface ProjectYearDetailViewProps {
   project: ScannedProjectNode;
   yearNode: ScannedYearNode;
+  billingHistory: BillingHistoryEntry[];
+  onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   onBack: () => void;
   onRefreshWorkspace: () => Promise<void>;
   onPreviewReceipt: (receipt: ScannedReceiptItem) => void;
@@ -59,6 +64,8 @@ const BUCKET_LABELS: Record<ReceiptBucket, string> = {
 export function ProjectYearDetailView({
   project,
   yearNode,
+  billingHistory,
+  onUndoBilling,
   onBack,
   onRefreshWorkspace,
   onPreviewReceipt,
@@ -765,6 +772,16 @@ export function ProjectYearDetailView({
           </button>
         </div>
       </section>
+
+      <BillingHistoryCard
+        entries={billingHistory.filter(
+          (e) =>
+            e.yearDirPath === yearNode.yearDirPath ||
+            e.receipts.some((r) => r.yearDirPath === yearNode.yearDirPath),
+        )}
+        title={`Erstellte Abrechnungen für ${project.displayName} (${yearNode.year})`}
+        onUndoBilling={onUndoBilling}
+      />
     </div>
   );
 }

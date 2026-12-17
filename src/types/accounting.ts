@@ -335,10 +335,53 @@ export interface BillingExportRequest {
 }
 
 export interface BillingExportResult {
+  historyId?: string;
   pdfPath: string;
   excelPath?: string;
   billedCount: number;
   renamedCount: number;
+}
+
+export interface BillingHistoryReceiptRecord {
+  yearDirPath: string;
+  relativeToYearBefore: string;
+  relativeToYearAfter: string;
+  originalFileName: string;
+  sha256: string;
+  bucket: ReceiptBucket;
+  wasRenamed: boolean;
+  previousStatus: ReceiptStatus;
+  previousStatusExplicit?: boolean;
+}
+
+export interface BillingHistoryEntry {
+  id: string;
+  createdAt: string;
+  mode: BillingMode;
+  projectDisplayName?: string;
+  year?: string;
+  yearDirPath?: string;
+  pdfFileName: string;
+  pdfPath: string;
+  excelPath?: string;
+  billedCount: number;
+  totalAmount: number;
+  receipts: BillingHistoryReceiptRecord[];
+  previousQuittungMeta?: {
+    yearDirPath: string;
+    quittungCreatedAt?: string;
+    quittungOutputFile?: string;
+    quittungBilledCount?: number;
+  };
+  pdfExists?: boolean;
+  excelExists?: boolean;
+}
+
+export interface UndoBillingResult {
+  historyId: string;
+  restoredReceiptsCount: number;
+  renamedBackCount: number;
+  deletedFiles: string[];
 }
 
 export interface BillingSession {
@@ -425,4 +468,6 @@ export interface AccountingDesktopApi {
     apiKey?: string;
   }) => Promise<{ ok: boolean; models: string[]; message?: string }>;
   exportBilling: (req: BillingExportRequest) => Promise<BillingExportResult>;
+  listBillingHistory: () => Promise<BillingHistoryEntry[]>;
+  undoBillingExport: (historyId: string) => Promise<UndoBillingResult>;
 }

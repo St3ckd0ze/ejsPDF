@@ -1,6 +1,6 @@
 {
   "name": "ejspdf",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "ejsPDF – Plattformübergreifende Desktop-App (Mac & Windows) zum Zusammenführen von PDFs und Belegen aus Ordnern mit späterer Beleg-Analyse.",
   "author": "St3ckd0ze",
@@ -17,11 +17,12 @@
     "test": "vitest",
     "test:run": "vitest run",
     "preview": "vite preview",
-    "dist:mac": "npm run build && electron-builder --mac",
-    "dist:win": "npm run build && electron-builder --win --x64"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "heic-convert": "^2.1.0",
     "lucide-react": "^0.469.0",
@@ -78,6 +79,7 @@
       "icon": "build/icon.png",
       "category": "public.app-category.productivity",
       "identity": null,
+      "artifactName": "ejsPDF-mac-${arch}.${ext}",
       "target": [
         "dmg",
         "zip"
@@ -89,6 +91,23 @@
         "nsis",
         "portable"
       ]
-    }
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "ejsPDF-Setup.exe",
+      "shortcutName": "ejsPDF",
+      "uninstallDisplayName": "ejsPDF"
+    },
+    "portable": {
+      "artifactName": "ejsPDF.exe"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "St3ckd0ze",
+        "repo": "ejsPDF"
+      }
+    ]
   }
 }

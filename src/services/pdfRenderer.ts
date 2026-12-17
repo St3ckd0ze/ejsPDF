@@ -25,6 +25,12 @@ export function clearDocumentRenderCache(docId: string): void {
   }
 }
 
+export function clearAllRenderCaches(): void {
+  bytesCache.clear();
+  pageCountCache.clear();
+  thumbnailCache.clear();
+}
+
 export async function getPdfPageCount(docId: string, bytes: Uint8Array): Promise<number> {
   const cached = pageCountCache.get(docId);
   if (cached !== undefined) return cached;

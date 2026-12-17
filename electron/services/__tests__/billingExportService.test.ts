@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppSettings } from '../../types';
 import {
@@ -10,6 +10,7 @@ import {
   buildDefaultOutputBaseName,
   exportBillingSession,
 } from '../billingExportService';
+import { listBillingHistory, undoBillingExport } from '../billingHistoryService';
 import { readYearMeta } from '../metaStore';
 
 const tempDirs: string[] = [];
@@ -384,5 +385,227 @@ describe('billingExportService', () => {
     expect(meta.receipts['Andere Ausgaben/erledigt_2026-05-05_rechnung.pdf']?.stampEnabled).toBe(
       false,
     );
+  });
+
+  it('richtet gedrehte PDF-Seiten (intrinsisch & Benutzer-Rotation) physisch aufrecht (0°), damit Stempel nicht seitlich stehen', async () => {
+    const dir = await makeTempDir();
+
+    // PDF mit intrinsischem /Rotate 90 auf Hochkant-Seite [400, 600] -> visuell 600x400
+    const intrinsicDoc = await PDFDocument.create();
+    const font = await intrinsicDoc.embedFont(StandardFonts.Helvetica);
+    const p1 = intrinsicDoc.addPage([400, 600]);
+    p1.drawText('Quer-Bon Inhalt', { x: 40, y: 300, size: 14, font });
+    p1.setRotation(degrees(90));
+    const intrinsicPath = path.join(dir, 'intrinsic_rot90.pdf');
+    await fs.writeFile(intrinsicPath, await intrinsicDoc.save());
+
+    // Leere gedrehte Seite ohne Contents (darf MissingPageContentsEmbeddingError nicht werfen)
+    const emptyRotDoc = await PDFDocument.create();
+    emptyRotDoc.addPage([400, 600]);
+    const emptyRotPath = path.join(dir, 'empty_rot90.pdf');
+    await fs.writeFile(emptyRotPath, await emptyRotDoc.save());
+
+    // PDF ohne /Rotate [595, 842], das per UI um 90°, 180° und 270° gedreht wird
+    const userRotPath = path.join(dir, 'user_rotations.pdf');
+    await fs.writeFile(userRotPath, await createSamplePdf(3, 'RotTest'));
+
+    const finalBytes = await assembleBillingPdf({
+      receipts: [
+        {
+          yearDirPath: dir,
+          relativeToYear: 'BAAB/intrinsic_rot90.pdf',
+          filePath: intrinsicPath,
+          fileName: 'intrinsic_rot90.pdf',
+          fileType: 'pdf',
+          receiptDate: '10.12.2026',
+          purpose: 'Quer-Bon',
+          costCenter: '11706005',
+          amount: 10,
+          stampPosition: { xPercent: 70, yPercent: 5 },
+          pageScaleMode: 'receipt',
+          aiExtracted: false,
+        },
+        {
+          yearDirPath: dir,
+          relativeToYear: 'BAAB/empty_rot90.pdf',
+          filePath: emptyRotPath,
+          fileName: 'empty_rot90.pdf',
+          fileType: 'pdf',
+          receiptDate: '10.12.2026',
+          purpose: 'Leer',
+          costCenter: '11706005',
+          amount: 0,
+          stampPosition: { xPercent: 70, yPercent: 5 },
+          pageScaleMode: 'receipt',
+          pageRotations: { 1: 90 },
+          aiExtracted: false,
+        },
+        {
+          yearDirPath: dir,
+          relativeToYear: 'BAAB/user_rotations.pdf',
+          filePath: userRotPath,
+          fileName: 'user_rotations.pdf',
+          fileType: 'pdf',
+          receiptDate: '10.12.2026',
+          purpose: 'Gedreht',
+          costCenter: '11706005',
+          amount: 20,
+          stampPosition: { xPercent: 70, yPercent: 5 },
+          pageScaleMode: 'receipt',
+          pageRotations: { 1: 90, 2: 180, 3: 270 },
+          aiExtracted: false,
+        },
+      ],
+      applyStamp: true,
+      title: 'Rotated Stamp Orientation Test',
+    });
+
+    const outDoc = await PDFDocument.load(finalBytes);
+    expect(outDoc.getPageCount()).toBe(5);
+    for (let i = 0; i < 5; i++) {
+      expect(outDoc.getPage(i).getRotation().angle).toBe(0);
+    }
+    // Benutzer-gedrehte Seite 1 (90° auf A4 Hochkant [595, 842]) hat Querformat [842, 595] bei 0° Rotation
+    expect(outDoc.getPage(2).getSize().width).toBeCloseTo(842, 0);
+    expect(outDoc.getPage(2).getSize().height).toBeCloseTo(595, 0);
+    // Benutzer-gedrehte Seite 2 (180°) bleibt [595, 842] bei 0° Rotation
+    expect(outDoc.getPage(3).getSize().width).toBeCloseTo(595, 0);
+    expect(outDoc.getPage(3).getSize().height).toBeCloseTo(842, 0);
+    // Benutzer-gedrehte Seite 3 (270°) hat Querformat [842, 595] bei 0° Rotation
+    expect(outDoc.getPage(4).getSize().width).toBeCloseTo(842, 0);
+    expect(outDoc.getPage(4).getSize().height).toBeCloseTo(595, 0);
+  });
+
+  it('macht komplette BAAB- und Quittungs-Abrechnungen inkl. Dateien & Status vollständig rückgängig', async () => {
+    const root = await makeTempDir();
+    const yearDir = path.join(root, 'Freizeiten', 'Segeln', '2026 - 11706005');
+    const baabDir = path.join(yearDir, 'BAAB');
+    await fs.mkdir(baabDir, { recursive: true });
+
+    const r1Path = path.join(baabDir, 'beleg1.pdf');
+    const r2Path = path.join(baabDir, 'beleg2.pdf');
+    await fs.writeFile(r1Path, await createSamplePdf(1, 'Beleg 1'));
+    await fs.writeFile(r2Path, await createSamplePdf(1, 'Beleg 2'));
+
+    const settings: AppSettings = {
+      rootDir: root,
+      outputDirRoot: '_Fertige_Abrechnungen',
+      outputFolders: {
+        baab: 'Barabrechnungen',
+        bavo: 'Barvorschussabrechnungen',
+        quittung: 'Quittungen',
+      },
+      profile: {
+        fullName: 'Test Person',
+        address: 'Weg 1',
+        iban: 'DE123',
+        bic: 'GENO',
+        parishName: 'Leverkusen-Schlebusch',
+        city: 'Leverkusen',
+        signatureFilePath: '',
+      },
+      ai: { provider: 'disabled', model: 'gemini-3.5-flash-lite', hasApiKey: false },
+      behavior: { stampOnQuittung: true, autoRenameDoneFiles: true },
+    };
+
+    const baabExport = await exportBillingSession({
+      request: {
+        mode: 'BAAB',
+        exportExcel: true,
+        receipts: [
+          {
+            yearDirPath: yearDir,
+            relativeToYear: 'BAAB/beleg1.pdf',
+            filePath: r1Path,
+            fileName: 'beleg1.pdf',
+            fileType: 'pdf',
+            receiptDate: '01.07.2026',
+            purpose: 'Zweck 1',
+            costCenter: '11706005',
+            amount: 12.5,
+            stampPosition: { xPercent: 72, yPercent: 4 },
+            aiExtracted: false,
+          },
+          {
+            yearDirPath: yearDir,
+            relativeToYear: 'BAAB/beleg2.pdf',
+            filePath: r2Path,
+            fileName: 'beleg2.pdf',
+            fileType: 'pdf',
+            receiptDate: '03.07.2026',
+            purpose: 'Zweck 2',
+            costCenter: '11706005',
+            amount: 25,
+            stampPosition: { xPercent: 72, yPercent: 4 },
+            aiExtracted: false,
+          },
+        ],
+      },
+      settings,
+      coverSheetPdfRenderer: async () => createSamplePdf(1, 'Cover'),
+      now: new Date(2026, 6, 4),
+    });
+
+    expect(baabExport.historyId).toBeDefined();
+    expect(existsSync(baabExport.pdfPath)).toBe(true);
+    expect(baabExport.excelPath && existsSync(baabExport.excelPath)).toBe(true);
+    expect(existsSync(path.join(baabDir, 'erledigt_2026-07-04_beleg1.pdf'))).toBe(true);
+
+    let history = await listBillingHistory(settings);
+    expect(history).toHaveLength(1);
+    expect(history[0].pdfExists).toBe(true);
+
+    const undoBaab = await undoBillingExport(baabExport.historyId!, settings);
+    expect(undoBaab.renamedBackCount).toBe(2);
+    expect(undoBaab.restoredReceiptsCount).toBe(2);
+    expect(undoBaab.deletedFiles).toHaveLength(2);
+    expect(existsSync(baabExport.pdfPath)).toBe(false);
+    expect(baabExport.excelPath && existsSync(baabExport.excelPath)).toBe(false);
+    expect(existsSync(r1Path)).toBe(true);
+    expect(existsSync(r2Path)).toBe(true);
+
+    let meta = await readYearMeta(yearDir);
+    expect(meta.receipts['BAAB/beleg1.pdf']?.status).toBe('open');
+    expect(meta.receipts['BAAB/beleg1.pdf']?.billedIn).toEqual([]);
+    expect(await listBillingHistory(settings)).toHaveLength(0);
+
+    // Auch Quittungs-Metadaten auf dem Jahresordner vollständig rückgängig machen
+    const quittungExport = await exportBillingSession({
+      request: {
+        mode: 'QUITTUNG',
+        projectDisplayName: 'Segeln',
+        year: '2026',
+        yearDirPath: yearDir,
+        exportExcel: false,
+        receipts: [
+          {
+            yearDirPath: yearDir,
+            relativeToYear: 'BAAB/beleg1.pdf',
+            filePath: r1Path,
+            fileName: 'beleg1.pdf',
+            fileType: 'pdf',
+            receiptDate: '01.07.2026',
+            purpose: 'Zweck 1',
+            costCenter: '11706005',
+            amount: 12.5,
+            stampPosition: { xPercent: 72, yPercent: 4 },
+            aiExtracted: false,
+          },
+        ],
+      },
+      settings,
+      coverSheetPdfRenderer: async () => createSamplePdf(1, 'Cover Q'),
+      now: new Date(2026, 6, 5),
+    });
+
+    meta = await readYearMeta(yearDir);
+    expect(meta.quittungOutputFile).toBe('2026_fertige_Abrechnung_Segeln.pdf');
+
+    await undoBillingExport(quittungExport.historyId!, settings);
+    expect(existsSync(quittungExport.pdfPath)).toBe(false);
+    meta = await readYearMeta(yearDir);
+    expect(meta.quittungCreatedAt).toBeUndefined();
+    expect(meta.quittungOutputFile).toBeUndefined();
+    expect(meta.quittungBilledCount).toBeUndefined();
   });
 });

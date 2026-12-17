@@ -317,4 +317,45 @@ describe('workspaceService scan & mutations', () => {
     expect(result.exists).toBe(true);
     expect(result.projects.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('setzt veraltete Seitenrotationen zurück wenn sich der Datei-Inhalt (SHA-256) durch Bearbeitung geändert hat', async () => {
+    const root = await makeTempWorkspace();
+    await createProject({
+      rootDir: root,
+      category: 'Freizeiten',
+      name: 'TestRot',
+      costCenter: '11706001',
+      year: '2026',
+      includeBavo: false,
+    });
+
+    const yearDir = path.join(root, 'Freizeiten', 'TestRot', '2026 - 11706001');
+    const pdfPath = path.join(yearDir, 'BAAB', 'bon.pdf');
+    await fs.writeFile(pdfPath, 'old-pdf-content');
+
+    await updateReceiptsMeta([
+      {
+        yearDirPath: yearDir,
+        relativeToYear: 'BAAB/bon.pdf',
+        receiptDate: '12.12.2026',
+        purpose: 'Testbon',
+        amount: 15.5,
+        pageRotations: { 1: 90 },
+        selectedPages: [1],
+      },
+    ]);
+
+    let scan = await scanWorkspace(root, '_Fertige_Abrechnungen');
+    expect(scan.projects[0].years[0].receipts[0].pageRotations).toEqual({ 1: 90 });
+
+    // Datei wird z. B. im PDF-Werkzeug neu gespeichert/überschrieben
+    await fs.writeFile(pdfPath, 'updated-rotated-pdf-content');
+    scan = await scanWorkspace(root, '_Fertige_Abrechnungen');
+    const refreshed = scan.projects[0].years[0].receipts[0];
+    expect(refreshed.pageRotations).toBeUndefined();
+    expect(refreshed.selectedPages).toBeUndefined();
+    expect(refreshed.receiptDate).toBe('12.12.2026');
+    expect(refreshed.purpose).toBe('Testbon');
+    expect(refreshed.amount).toBe(15.5);
+  });
 });

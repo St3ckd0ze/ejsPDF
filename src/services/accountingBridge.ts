@@ -8,6 +8,7 @@ import type {
   AppSettingsUpdatePayload,
   BillingExportRequest,
   BillingExportResult,
+  BillingHistoryEntry,
   CategoryName,
   CostCenterEntry,
   CreateProjectInput,
@@ -17,6 +18,7 @@ import type {
   ReceiptMetaPatch,
   ReceiptStatus,
   TrashItem,
+  UndoBillingResult,
   WorkspaceScanResult,
 } from '../types/accounting';
 
@@ -256,4 +258,13 @@ export async function exportBillingSession(
   request: BillingExportRequest,
 ): Promise<BillingExportResult> {
   return requireAccountingApi().exportBilling(request);
+}
+
+export async function listBillingHistory(): Promise<BillingHistoryEntry[]> {
+  if (!window.accountingApi) return [];
+  return window.accountingApi.listBillingHistory();
+}
+
+export async function undoBillingExport(historyId: string): Promise<UndoBillingResult> {
+  return requireAccountingApi().undoBillingExport(historyId);
 }

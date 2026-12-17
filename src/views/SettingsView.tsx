@@ -9,10 +9,13 @@ import {
 import {
   Bot,
   CheckCircle2,
+  Download,
+  ExternalLink,
   FolderOpen,
   KeyRound,
   Loader2,
   PenTool,
+  RefreshCw,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -23,6 +26,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import type { AiProvider, AppSettings } from '../types/accounting';
+import type { AppUpdateState } from '../types/updater';
 import {
   hasAccountingDesktopApi,
   listAvailableAiModels,
@@ -39,6 +43,11 @@ interface SettingsViewProps {
   settings: AppSettings;
   onSettingsUpdated: (next: AppSettings) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  updateState: AppUpdateState;
+  onCheckUpdates: () => Promise<void>;
+  onDownloadUpdate: () => Promise<void>;
+  onInstallUpdate: () => Promise<void>;
+  onOpenReleasePage: () => Promise<void>;
 }
 
 export interface SettingsViewHandle {
@@ -47,7 +56,19 @@ export interface SettingsViewHandle {
 }
 
 export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
-  function SettingsView({ settings, onSettingsUpdated, onDirtyChange }, ref) {
+  function SettingsView(
+    {
+      settings,
+      onSettingsUpdated,
+      onDirtyChange,
+      updateState,
+      onCheckUpdates,
+      onDownloadUpdate,
+      onInstallUpdate,
+      onOpenReleasePage,
+    },
+    ref,
+  ) {
   const [fullName, setFullName] = useState(settings.profile.fullName);
   const [address, setAddress] = useState(settings.profile.address);
   const [iban, setIban] = useState(settings.profile.iban);
@@ -811,6 +832,118 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
               </p>
             </div>
           </label>
+        </div>
+      </section>
+
+      {/* 5. App-Version & Updates */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <Download className="h-5 w-5 text-brand-600" />
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                App-Version &amp; Updates
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Installierte Version: <strong>ejsPDF v{updateState.currentVersion}</strong> · Modus:{' '}
+                {updateState.canAutoUpdate
+                  ? 'Windows Setup (1-Klick-Auto-Update aktiv)'
+                  : updateState.isPortable
+                    ? 'Windows Portable (ohne Auto-Installer)'
+                    : updateState.platform === 'darwin'
+                      ? 'macOS (GitHub Release-Check)'
+                      : 'Entwicklungsmodus'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!isDesktop || updateState.phase === 'checking' || updateState.phase === 'downloading'}
+              onClick={() => void onCheckUpdates()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {updateState.phase === 'checking' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              <span>Nach Updates suchen</span>
+            </button>
+
+            {updateState.phase === 'available' && updateState.canAutoUpdate && (
+              <button
+                type="button"
+                onClick={() => void onDownloadUpdate()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Update v{updateState.availableVersion} herunterladen</span>
+              </button>
+            )}
+
+            {updateState.phase === 'available' && !updateState.canAutoUpdate && (
+              <button
+                type="button"
+                onClick={() => void onOpenReleasePage()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Release auf GitHub öffnen</span>
+              </button>
+            )}
+
+            {updateState.phase === 'downloaded' && (
+              <button
+                type="button"
+                onClick={() => void onInstallUpdate()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Jetzt neu starten &amp; installieren</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2 text-xs">
+          {updateState.message && (
+            <p
+              className={clsx(
+                'rounded-xl border px-3.5 py-2 font-medium',
+                updateState.phase === 'error'
+                  ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
+                  : updateState.phase === 'available' || updateState.phase === 'downloaded'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-300',
+              )}
+            >
+              {updateState.message}
+            </p>
+          )}
+
+          {updateState.phase === 'downloading' && (
+            <div className="space-y-1">
+              <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div
+                  className="h-full bg-emerald-600 transition-all"
+                  style={{ width: `${updateState.downloadProgress ?? 0}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Fortschritt: {updateState.downloadProgress ?? 0} %
+              </p>
+            </div>
+          )}
+
+          {!updateState.canAutoUpdate && updateState.isPackaged && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Hinweis: Vollautomatische In-App-Installation unter Windows nutzt das installierte
+              Setup (<code>ejsPDF-Setup.exe</code>). Bei der portablen <code>.exe</code> oder auf
+              macOS wird stattdessen das neue GitHub Release direkt geöffnet.
+            </p>
+          )}
         </div>
       </section>
     </form>

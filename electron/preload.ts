@@ -69,4 +69,21 @@ contextBridge.exposeInMainWorld('accountingApi', {
   extractReceiptsBatchWithAi: (inputs: unknown) =>
     ipcRenderer.invoke('accounting:extract-receipts-batch-ai', inputs),
   exportBilling: (req: unknown) => ipcRenderer.invoke('accounting:export-billing', req),
+  listBillingHistory: () => ipcRenderer.invoke('accounting:list-billing-history'),
+  undoBillingExport: (historyId: string) => ipcRenderer.invoke('accounting:undo-billing', historyId),
+});
+
+contextBridge.exposeInMainWorld('updaterApi', {
+  getState: () => ipcRenderer.invoke('updater:get-state'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  openReleasePage: () => ipcRenderer.invoke('updater:open-release-page'),
+  onStatusChanged: (callback: (state: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state);
+    ipcRenderer.on('updater:status-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('updater:status-changed', listener);
+    };
+  },
 });

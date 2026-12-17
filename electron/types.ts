@@ -358,8 +358,77 @@ export interface BillingExportRequest {
 }
 
 export interface BillingExportResult {
+  historyId?: string;
   pdfPath: string;
   excelPath?: string;
   billedCount: number;
   renamedCount: number;
+}
+
+export interface BillingHistoryReceiptRecord {
+  yearDirPath: string;
+  relativeToYearBefore: string;
+  relativeToYearAfter: string;
+  originalFileName: string;
+  sha256: string;
+  bucket: ReceiptBucket;
+  wasRenamed: boolean;
+  previousStatus: ReceiptStatus;
+  previousStatusExplicit?: boolean;
+}
+
+export interface BillingHistoryEntry {
+  id: string;
+  createdAt: string;
+  mode: BillingMode;
+  projectDisplayName?: string;
+  year?: string;
+  yearDirPath?: string;
+  pdfFileName: string;
+  pdfPath: string;
+  excelPath?: string;
+  billedCount: number;
+  totalAmount: number;
+  receipts: BillingHistoryReceiptRecord[];
+  previousQuittungMeta?: {
+    yearDirPath: string;
+    quittungCreatedAt?: string;
+    quittungOutputFile?: string;
+    quittungBilledCount?: number;
+  };
+  pdfExists?: boolean;
+  excelExists?: boolean;
+}
+
+export interface UndoBillingResult {
+  historyId: string;
+  restoredReceiptsCount: number;
+  renamedBackCount: number;
+  deletedFiles: string[];
+}
+
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+  | 'unsupported';
+
+export interface AppUpdateState {
+  currentVersion: string;
+  platform: string;
+  isPackaged: boolean;
+  isPortable: boolean;
+  canAutoUpdate: boolean;
+  phase: UpdatePhase;
+  availableVersion?: string;
+  releaseUrl?: string;
+  releaseNotes?: string;
+  downloadProgress?: number;
+  bytesPerSecond?: number;
+  message?: string;
+  checkedAt?: string;
 }

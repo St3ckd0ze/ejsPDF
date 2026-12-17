@@ -102,12 +102,13 @@ function addImagePageToA4(
       height: drawHeight,
     });
   } else if (rotation === 90) {
+    // UI 90° im Uhrzeigersinn -> pdf-lib rotate ist gegen den Uhrzeigersinn (-90°)
     page.drawImage(image, {
-      x: (pageWidth - drawHeight) / 2 + drawHeight,
-      y: (pageHeight - drawWidth) / 2,
+      x: (pageWidth - drawHeight) / 2,
+      y: (pageHeight + drawWidth) / 2,
       width: drawWidth,
       height: drawHeight,
-      rotate: degrees(90),
+      rotate: degrees(-90),
     });
   } else if (rotation === 180) {
     page.drawImage(image, {
@@ -118,13 +119,13 @@ function addImagePageToA4(
       rotate: degrees(180),
     });
   } else {
-    // 270 Grad
+    // 270 Grad im Uhrzeigersinn = 90 Grad gegen den Uhrzeigersinn
     page.drawImage(image, {
-      x: (pageWidth - drawHeight) / 2,
-      y: (pageHeight + drawWidth) / 2,
+      x: (pageWidth + drawHeight) / 2,
+      y: (pageHeight - drawWidth) / 2,
       width: drawWidth,
       height: drawHeight,
-      rotate: degrees(270),
+      rotate: degrees(90),
     });
   }
 

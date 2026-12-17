@@ -3,6 +3,14 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
 import { isHeicFile, loadMediaFile } from './services/mediaService';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateState,
+  initUpdaterService,
+  installUpdate,
+  openReleasePage,
+} from './services/updaterService';
 
 app.setName('ejsPDF');
 
@@ -374,6 +382,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('ejs:show-in-folder', (_event, targetPath: string) => {
     shell.showItemInFolder(targetPath);
   });
+
+  ipcMain.handle('updater:get-state', () => getUpdateState());
+  ipcMain.handle('updater:check', async () => checkForUpdates());
+  ipcMain.handle('updater:download', async () => downloadUpdate());
+  ipcMain.handle('updater:install', async () => installUpdate());
+  ipcMain.handle('updater:open-release-page', async () => openReleasePage());
 }
 
 app.whenReady().then(() => {
@@ -407,6 +421,7 @@ app.whenReady().then(() => {
   setupApplicationMenu();
   registerIpcHandlers();
   registerAccountingIpcHandlers();
+  initUpdaterService();
   createMainWindow();
 
   app.on('activate', () => {
