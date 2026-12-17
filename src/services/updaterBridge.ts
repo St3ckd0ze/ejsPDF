@@ -1,7 +1,7 @@
 import type { AppUpdateState } from '../types/updater';
 
 const FALLBACK_STATE: AppUpdateState = {
-  currentVersion: '0.2.0',
+  currentVersion: '0.2.1',
   platform: 'web',
   isPackaged: false,
   isPortable: false,

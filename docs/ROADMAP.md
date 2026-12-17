@@ -66,6 +66,7 @@
 - [x] Cache-Invalidierung (`sha256`/`mtimeMs` + `clearAllRenderCaches()` + automatisches Zurücksetzen veralteter `pageRotations` bei Dateiänderung in `workspaceService.ts`) nach PDF-Werkzeug-Bearbeitung
 - [x] Vollständiges **Abrechnungs-Undo** über `.abrechnungen_history.json` (`billingHistoryService.ts`, `BillingHistoryCard.tsx`, Direkt-Undo im Export-Banner)
 - [x] **Windows Auto-Updater** (`electron-updater` + `updaterService.ts` + GitHub Actions `.github/workflows/release.yml`), „Updates suchen“-Button in Sidebar & Einstellungen, dynamische Versionsnummer & neutrale Build-Namen (`ejsPDF-Setup.exe` / `ejsPDF.exe`)
+- [x] **`v0.2.1` Hotfix:** `releaseType: "release"` für direkte GitHub-Veröffentlichung, Erhalt ungespeicherter Einstellungs-Felder bei Unterschrift-Upload inkl. `sessionStorage`-Zwischenspeicher (`SettingsView.tsx`), sowie Pfad-/Vorschau-Sync nach Export-Umbenennung (`erledigt_...` in `BillingSessionView.tsx` & `mediaService.ts`)
 
 ## Optional / Nächste Schritte
 - [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)

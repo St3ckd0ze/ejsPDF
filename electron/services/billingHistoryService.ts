@@ -5,6 +5,7 @@ import type {
   BillingHistoryEntry,
   BillingHistoryReceiptRecord,
   ReceiptBilledRef,
+  RenamedReceiptPathInfo,
   UndoBillingResult,
 } from '../types';
 import {
@@ -169,6 +170,7 @@ export async function undoBillingExport(
 
   let restoredReceiptsCount = 0;
   let renamedBackCount = 0;
+  const restoredReceipts: RenamedReceiptPathInfo[] = [];
   const nowIso = new Date().toISOString();
 
   for (const [yearDirPath, records] of grouped.entries()) {
@@ -185,6 +187,12 @@ export async function undoBillingExport(
         await fs.rename(afterFullPath, actualTargetPath);
         restoredRelative = path.relative(yearDirPath, actualTargetPath).split(path.sep).join('/');
         renamedBackCount += 1;
+        restoredReceipts.push({
+          oldFilePath: afterFullPath,
+          newFilePath: actualTargetPath,
+          newFileName: path.basename(actualTargetPath),
+          newRelativeToYear: restoredRelative,
+        });
       }
 
       const finalFullPath = path.join(yearDirPath, restoredRelative);
@@ -290,5 +298,6 @@ export async function undoBillingExport(
     restoredReceiptsCount,
     renamedBackCount,
     deletedFiles,
+    restoredReceipts,
   };
 }

@@ -27,6 +27,7 @@ import type {
   PageScaleMode,
   ReceiptBucket,
   ReceiptMetaEntry,
+  RenamedReceiptPathInfo,
   StampPosition,
 } from '../types';
 import { appendBillingHistoryEntry } from './billingHistoryService';
@@ -780,6 +781,7 @@ export async function exportBillingSession(params: {
   let renamedCount = 0;
   const nowIso = now.toISOString();
   const historyRecords: BillingHistoryReceiptRecord[] = [];
+  const updatedReceipts: RenamedReceiptPathInfo[] = [];
   let previousQuittungMeta: BillingHistoryEntry['previousQuittungMeta'];
 
   for (const [yearDirPath, yearReceipts] of grouped.entries()) {
@@ -828,6 +830,12 @@ export async function exportBillingSession(params: {
         finalRelative = path.relative(yearDirPath, targetPath).split(path.sep).join('/');
         renamedCount += 1;
         wasRenamed = true;
+        updatedReceipts.push({
+          oldFilePath: currentFullPath,
+          newFilePath: targetPath,
+          newFileName: path.basename(targetPath),
+          newRelativeToYear: finalRelative,
+        });
       }
 
       if (existing && existing.key !== finalRelative) {
@@ -915,5 +923,6 @@ export async function exportBillingSession(params: {
     excelPath,
     billedCount: request.receipts.length,
     renamedCount,
+    updatedReceipts,
   };
 }

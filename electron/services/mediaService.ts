@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { LoadedMediaResult } from '../types';
+import { stripDonePrefix } from './metaStore';
 
 export type HeicConverterFn = (options: {
   buffer: Buffer;
@@ -46,12 +47,39 @@ export function clearMediaCache(): void {
   mediaCache.clear();
 }
 
+async function resolveExistingMediaPath(
+  filePath: string,
+): Promise<{ resolved: string; stat: Awaited<ReturnType<typeof fs.stat>> }> {
+  const resolved = path.resolve(filePath);
+  try {
+    const stat = await fs.stat(resolved);
+    return { resolved, stat };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code !== 'ENOENT') throw err;
+
+    const dir = path.dirname(resolved);
+    const targetCleanName = stripDonePrefix(path.basename(resolved)).toLowerCase();
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    const match = entries.find(
+      (ent) =>
+        ent.isFile() && stripDonePrefix(ent.name).toLowerCase() === targetCleanName,
+    );
+    if (!match) {
+      throw err;
+    }
+
+    const fallbackPath = path.join(dir, match.name);
+    const stat = await fs.stat(fallbackPath);
+    return { resolved: fallbackPath, stat };
+  }
+}
+
 export async function loadMediaFile(
   filePath: string,
   converterOverride?: HeicConverterFn,
 ): Promise<LoadedMediaResult> {
-  const resolved = path.resolve(filePath);
-  const stat = await fs.stat(resolved);
+  const { resolved, stat } = await resolveExistingMediaPath(filePath);
   const cacheKey = `${resolved}::${stat.mtimeMs}::${stat.size}`;
 
   const cached = mediaCache.get(cacheKey);

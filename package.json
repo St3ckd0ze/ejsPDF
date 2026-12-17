@@ -1,6 +1,6 @@
 {
   "name": "ejspdf",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "ejsPDF – Plattformübergreifende Desktop-App (Mac & Windows) zum Zusammenführen von PDFs und Belegen aus Ordnern mit späterer Beleg-Analyse.",
   "author": "St3ckd0ze",
@@ -106,7 +106,8 @@
       {
         "provider": "github",
         "owner": "St3ckd0ze",
-        "repo": "ejsPDF"
+        "repo": "ejsPDF",
+        "releaseType": "release"
       }
     ]
   }

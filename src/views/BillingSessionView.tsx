@@ -484,6 +484,27 @@ export function BillingSessionView({
       });
       setExportModalOpen(false);
       setExportResult(res);
+      if (res.updatedReceipts && res.updatedReceipts.length > 0) {
+        const byOldPath = new Map(
+          res.updatedReceipts.map((item) => [item.oldFilePath, item]),
+        );
+        setRows((prev) =>
+          prev.map((row) => {
+            const renamed = byOldPath.get(row.receipt.filePath);
+            if (!renamed) return row;
+            return {
+              ...row,
+              receipt: {
+                ...row.receipt,
+                filePath: renamed.newFilePath,
+                fileName: renamed.newFileName,
+                relativeToYear: renamed.newRelativeToYear,
+                status: 'done',
+              },
+            };
+          }),
+        );
+      }
       await onRefreshWorkspace();
     } catch (err) {
       setErrorMessage(
@@ -504,6 +525,27 @@ export function BillingSessionView({
       const undoRes = await undoBillingExport(exportResult.historyId);
       setExportResult(null);
       setConfirmUndoExport(false);
+      if (undoRes.restoredReceipts && undoRes.restoredReceipts.length > 0) {
+        const byOldPath = new Map(
+          undoRes.restoredReceipts.map((item) => [item.oldFilePath, item]),
+        );
+        setRows((prev) =>
+          prev.map((row) => {
+            const restored = byOldPath.get(row.receipt.filePath);
+            if (!restored) return row;
+            return {
+              ...row,
+              receipt: {
+                ...row.receipt,
+                filePath: restored.newFilePath,
+                fileName: restored.newFileName,
+                relativeToYear: restored.newRelativeToYear,
+                status: 'open',
+              },
+            };
+          }),
+        );
+      }
       await onRefreshWorkspace();
       setSaveMessage(
         `Abrechnung vollständig rückgängig gemacht: ${undoRes.deletedFiles.length} Ausgabedatei(en) gelöscht, ${undoRes.restoredReceiptsCount} Beleg(e) zurückgesetzt.`,

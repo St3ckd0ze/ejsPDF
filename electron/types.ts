@@ -357,12 +357,20 @@ export interface BillingExportRequest {
   receipts: BillingExportReceiptInput[];
 }
 
+export interface RenamedReceiptPathInfo {
+  oldFilePath: string;
+  newFilePath: string;
+  newFileName: string;
+  newRelativeToYear: string;
+}
+
 export interface BillingExportResult {
   historyId?: string;
   pdfPath: string;
   excelPath?: string;
   billedCount: number;
   renamedCount: number;
+  updatedReceipts?: RenamedReceiptPathInfo[];
 }
 
 export interface BillingHistoryReceiptRecord {
@@ -405,6 +413,7 @@ export interface UndoBillingResult {
   restoredReceiptsCount: number;
   renamedBackCount: number;
   deletedFiles: string[];
+  restoredReceipts?: RenamedReceiptPathInfo[];
 }
 
 export type UpdatePhase =

@@ -62,4 +62,22 @@ describe('mediaService', () => {
     expect(res.mimeType).toBe('application/pdf');
     expect(Buffer.from(res.bytes).toString()).toBe('%PDF-1.4');
   });
+
+  it('findet umbenannte Belege (mit/ohne erledigt_-Präfix) per Fallback, damit Vorschauen nach Export nicht abbrechen', async () => {
+    const dir = await makeTempDir();
+    const renamedPath = path.join(dir, 'erledigt_2026-12-17_kassenbon.pdf');
+    await fs.writeFile(renamedPath, Buffer.from('%PDF-1.4-RENAMED'));
+
+    // Anfrage über alten Namen ohne erledigt_-Präfix findet den umbenannten Beleg
+    const loadedByOld = await loadMediaFile(path.join(dir, 'kassenbon.pdf'));
+    expect(loadedByOld.filePath).toBe(path.resolve(renamedPath));
+    expect(Buffer.from(loadedByOld.bytes).toString()).toBe('%PDF-1.4-RENAMED');
+
+    // Umgekehrt nach Undo: Datei liegt wieder ohne erledigt_-Präfix vor
+    const origPath = path.join(dir, 'kassenbon.pdf');
+    await fs.rename(renamedPath, origPath);
+    const loadedByPrefixed = await loadMediaFile(renamedPath);
+    expect(loadedByPrefixed.filePath).toBe(path.resolve(origPath));
+    expect(Buffer.from(loadedByPrefixed.bytes).toString()).toBe('%PDF-1.4-RENAMED');
+  });
 });

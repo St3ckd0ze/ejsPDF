@@ -547,6 +547,15 @@ describe('billingExportService', () => {
     });
 
     expect(baabExport.historyId).toBeDefined();
+    expect(baabExport.updatedReceipts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          oldFilePath: r1Path,
+          newFileName: 'erledigt_2026-07-04_beleg1.pdf',
+          newRelativeToYear: 'BAAB/erledigt_2026-07-04_beleg1.pdf',
+        }),
+      ]),
+    );
     expect(existsSync(baabExport.pdfPath)).toBe(true);
     expect(baabExport.excelPath && existsSync(baabExport.excelPath)).toBe(true);
     expect(existsSync(path.join(baabDir, 'erledigt_2026-07-04_beleg1.pdf'))).toBe(true);
@@ -558,6 +567,15 @@ describe('billingExportService', () => {
     const undoBaab = await undoBillingExport(baabExport.historyId!, settings);
     expect(undoBaab.renamedBackCount).toBe(2);
     expect(undoBaab.restoredReceiptsCount).toBe(2);
+    expect(undoBaab.restoredReceipts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          newFilePath: r1Path,
+          newFileName: 'beleg1.pdf',
+          newRelativeToYear: 'BAAB/beleg1.pdf',
+        }),
+      ]),
+    );
     expect(undoBaab.deletedFiles).toHaveLength(2);
     expect(existsSync(baabExport.pdfPath)).toBe(false);
     expect(baabExport.excelPath && existsSync(baabExport.excelPath)).toBe(false);

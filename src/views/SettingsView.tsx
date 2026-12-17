@@ -4,6 +4,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -55,6 +56,51 @@ export interface SettingsViewHandle {
   resetForm: () => void;
 }
 
+const SETTINGS_DRAFT_KEY = 'ejspdf-settings-draft';
+
+interface SettingsDraft {
+  fullName: string;
+  address: string;
+  iban: string;
+  bic: string;
+  rootDir: string;
+  outputDirRoot: string;
+  outBaab: string;
+  outBavo: string;
+  outQuittung: string;
+  provider: AiProvider;
+  model: string;
+  stampOnQuittung: boolean;
+  autoRenameDoneFiles: boolean;
+}
+
+function readSettingsDraft(): Partial<SettingsDraft> | null {
+  try {
+    const raw = sessionStorage.getItem(SETTINGS_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<SettingsDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSettingsDraft(draft: SettingsDraft): void {
+  try {
+    sessionStorage.setItem(SETTINGS_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearSettingsDraft(): void {
+  try {
+    sessionStorage.removeItem(SETTINGS_DRAFT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   function SettingsView(
     {
@@ -69,24 +115,43 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     },
     ref,
   ) {
-  const [fullName, setFullName] = useState(settings.profile.fullName);
-  const [address, setAddress] = useState(settings.profile.address);
-  const [iban, setIban] = useState(settings.profile.iban);
-  const [bic, setBic] = useState(settings.profile.bic);
+  const [initialDraft] = useState<Partial<SettingsDraft> | null>(() => readSettingsDraft());
+  const prevSettingsRef = useRef(settings);
 
-  const [rootDir, setRootDir] = useState(settings.rootDir);
-  const [outputDirRoot, setOutputDirRoot] = useState(settings.outputDirRoot);
-  const [outBaab, setOutBaab] = useState(settings.outputFolders.baab);
-  const [outBavo, setOutBavo] = useState(settings.outputFolders.bavo);
-  const [outQuittung, setOutQuittung] = useState(settings.outputFolders.quittung);
+  const [fullName, setFullName] = useState(
+    () => initialDraft?.fullName ?? settings.profile.fullName,
+  );
+  const [address, setAddress] = useState(
+    () => initialDraft?.address ?? settings.profile.address,
+  );
+  const [iban, setIban] = useState(() => initialDraft?.iban ?? settings.profile.iban);
+  const [bic, setBic] = useState(() => initialDraft?.bic ?? settings.profile.bic);
 
-  const [provider, setProvider] = useState<AiProvider>(settings.ai.provider);
-  const [model, setModel] = useState(settings.ai.model);
+  const [rootDir, setRootDir] = useState(() => initialDraft?.rootDir ?? settings.rootDir);
+  const [outputDirRoot, setOutputDirRoot] = useState(
+    () => initialDraft?.outputDirRoot ?? settings.outputDirRoot,
+  );
+  const [outBaab, setOutBaab] = useState(
+    () => initialDraft?.outBaab ?? settings.outputFolders.baab,
+  );
+  const [outBavo, setOutBavo] = useState(
+    () => initialDraft?.outBavo ?? settings.outputFolders.bavo,
+  );
+  const [outQuittung, setOutQuittung] = useState(
+    () => initialDraft?.outQuittung ?? settings.outputFolders.quittung,
+  );
+
+  const [provider, setProvider] = useState<AiProvider>(
+    () => initialDraft?.provider ?? settings.ai.provider,
+  );
+  const [model, setModel] = useState(() => initialDraft?.model ?? settings.ai.model);
   const [apiKeyInput, setApiKeyInput] = useState('');
 
-  const [stampOnQuittung, setStampOnQuittung] = useState(settings.behavior.stampOnQuittung);
+  const [stampOnQuittung, setStampOnQuittung] = useState(
+    () => initialDraft?.stampOnQuittung ?? settings.behavior.stampOnQuittung,
+  );
   const [autoRenameDoneFiles, setAutoRenameDoneFiles] = useState(
-    settings.behavior.autoRenameDoneFiles,
+    () => initialDraft?.autoRenameDoneFiles ?? settings.behavior.autoRenameDoneFiles,
   );
 
   const [saving, setSaving] = useState(false);
@@ -100,6 +165,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const [modelsMessage, setModelsMessage] = useState<string | null>(null);
 
   const resetForm = useCallback(() => {
+    clearSettingsDraft();
     setFullName(settings.profile.fullName);
     setAddress(settings.profile.address);
     setIban(settings.profile.iban);
@@ -118,9 +184,34 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setErrorFeedback(null);
   }, [settings]);
 
+  // Synchronisiere nur unveränderte Felder bei externen Updates (z. B. Unterschrift-Upload),
+  // damit ungespeicherte Eingaben (Name, IBAN usw.) niemals gelöscht werden.
   useEffect(() => {
-    resetForm();
-  }, [resetForm]);
+    const prev = prevSettingsRef.current;
+    if (prev === settings) return;
+
+    setFullName((cur) => (cur === prev.profile.fullName ? settings.profile.fullName : cur));
+    setAddress((cur) => (cur === prev.profile.address ? settings.profile.address : cur));
+    setIban((cur) => (cur === prev.profile.iban ? settings.profile.iban : cur));
+    setBic((cur) => (cur === prev.profile.bic ? settings.profile.bic : cur));
+    setRootDir((cur) => (cur === prev.rootDir ? settings.rootDir : cur));
+    setOutputDirRoot((cur) => (cur === prev.outputDirRoot ? settings.outputDirRoot : cur));
+    setOutBaab((cur) => (cur === prev.outputFolders.baab ? settings.outputFolders.baab : cur));
+    setOutBavo((cur) => (cur === prev.outputFolders.bavo ? settings.outputFolders.bavo : cur));
+    setOutQuittung((cur) =>
+      cur === prev.outputFolders.quittung ? settings.outputFolders.quittung : cur,
+    );
+    setProvider((cur) => (cur === prev.ai.provider ? settings.ai.provider : cur));
+    setModel((cur) => (cur === prev.ai.model ? settings.ai.model : cur));
+    setStampOnQuittung((cur) =>
+      cur === prev.behavior.stampOnQuittung ? settings.behavior.stampOnQuittung : cur,
+    );
+    setAutoRenameDoneFiles((cur) =>
+      cur === prev.behavior.autoRenameDoneFiles ? settings.behavior.autoRenameDoneFiles : cur,
+    );
+
+    prevSettingsRef.current = settings;
+  }, [settings]);
 
   const isDirty = useMemo(
     () =>
@@ -164,6 +255,43 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     };
   }, [isDirty, onDirtyChange]);
 
+  useEffect(() => {
+    if (isDirty) {
+      writeSettingsDraft({
+        fullName,
+        address,
+        iban,
+        bic,
+        rootDir,
+        outputDirRoot,
+        outBaab,
+        outBavo,
+        outQuittung,
+        provider,
+        model,
+        stampOnQuittung,
+        autoRenameDoneFiles,
+      });
+    } else {
+      clearSettingsDraft();
+    }
+  }, [
+    address,
+    autoRenameDoneFiles,
+    bic,
+    fullName,
+    iban,
+    isDirty,
+    model,
+    outBaab,
+    outBavo,
+    outQuittung,
+    outputDirRoot,
+    provider,
+    rootDir,
+    stampOnQuittung,
+  ]);
+
   const isDesktop = hasAccountingDesktopApi();
 
   const saveSettings = useCallback(async (): Promise<boolean> => {
@@ -197,6 +325,8 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
           autoRenameDoneFiles,
         },
       });
+      clearSettingsDraft();
+      prevSettingsRef.current = updated;
       setApiKeyInput('');
       await onSettingsUpdated(updated);
       setSaveFeedback('Einstellungen wurden lokal gespeichert.');
