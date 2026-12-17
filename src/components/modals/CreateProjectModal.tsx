@@ -47,9 +47,6 @@ export function CreateProjectModal({
     setError(null);
   }, [availableCategories, isOpen]);
 
-  if (!isOpen) return null;
-
-  const effectiveCategory = useNewCategory ? newCategoryName.trim() : category;
   const presetSource = useMemo(
     () =>
       costCenterEntries && costCenterEntries.length > 0
@@ -62,6 +59,10 @@ export function CreateProjectModal({
         : COST_CENTER_PRESETS,
     [costCenterEntries],
   );
+
+  if (!isOpen) return null;
+
+  const effectiveCategory = useNewCategory ? newCategoryName.trim() : category;
   const matchingPresets = presetSource.filter((p) => p.category === effectiveCategory);
 
   const handleApplyPreset = (presetKey: string) => {
