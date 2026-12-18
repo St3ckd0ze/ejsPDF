@@ -42,6 +42,7 @@ import { formatBytes, formatDateShort } from '../services/documentSorting';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { formatEuro, parseGermanAmount } from '../utils/currency';
 import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
+import { useToast } from '../components/common/ToastContext';
 
 interface ProjectYearDetailViewProps {
   project: ScannedProjectNode;
@@ -71,6 +72,7 @@ export function ProjectYearDetailView({
   onPreviewReceipt,
   onStartBillingSession,
 }: ProjectYearDetailViewProps) {
+  const toast = useToast();
   const [bucketFilter, setBucketFilter] = useState<'ALL' | ReceiptBucket>('ALL');
   const [costCenterInput, setCostCenterInput] = useState(yearNode.costCenter);
   const [savingCostCenter, setSavingCostCenter] = useState(false);
@@ -110,10 +112,12 @@ export function ProjectYearDetailView({
       const res = await updateYearCostCenter(yearNode.yearDirPath, costCenterInput.trim());
       setCostCenterInput(res.costCenter);
       await onRefreshWorkspace();
+      toast.success('Kostenstelle gespeichert.');
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Kostenstelle konnte nicht gespeichert werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Kostenstelle konnte nicht gespeichert werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setSavingCostCenter(false);
     }
@@ -126,15 +130,19 @@ export function ProjectYearDetailView({
       const trimmed = advanceInput.trim();
       const parsed = trimmed === '' ? null : parseGermanAmount(trimmed);
       if (trimmed !== '' && parsed === null) {
-        setErrorBanner('Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).');
+        const msg = 'Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).';
+        setErrorBanner(msg);
+        toast.warning(msg);
         return;
       }
       await updateYearAdvanceAmount(yearNode.yearDirPath, parsed);
       await onRefreshWorkspace();
+      toast.success('Barvorschuss gespeichert.');
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setSavingAdvance(false);
     }
@@ -148,10 +156,12 @@ export function ProjectYearDetailView({
       setBusyMessage('Kopiere Belege...');
       await addFilesToProjectBucket(yearNode.yearDirPath, targetUploadBucket, files);
       await onRefreshWorkspace();
+      toast.success(`${files.length} Beleg(e) hinzugefügt.`);
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Dateien konnten nicht hinzugefügt werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Dateien konnten nicht hinzugefügt werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setBusyMessage(null);
     }
@@ -172,10 +182,12 @@ export function ProjectYearDetailView({
     try {
       await addFilesToProjectBucket(yearNode.yearDirPath, targetUploadBucket, nativePaths);
       await onRefreshWorkspace();
+      toast.success(`${nativePaths.length} Beleg(e) abgelegt.`);
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Abgelegte Dateien konnten nicht kopiert werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Abgelegte Dateien konnten nicht kopiert werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setBusyMessage(null);
     }
@@ -187,8 +199,11 @@ export function ProjectYearDetailView({
     try {
       await setReceiptStatus(yearNode.yearDirPath, item.relativeToYear, nextStatus);
       await onRefreshWorkspace();
+      toast.success(nextStatus === 'done' ? 'Als erledigt markiert.' : 'Wieder geöffnet.');
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Status konnte nicht geändert werden.');
+      const msg = err instanceof Error ? err.message : 'Status konnte nicht geändert werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     }
   };
 
@@ -198,10 +213,12 @@ export function ProjectYearDetailView({
     try {
       await moveReceiptFile(yearNode.yearDirPath, item.relativeToYear, targetBucket);
       await onRefreshWorkspace();
+      toast.success(`Nach ${BUCKET_LABELS[targetBucket]} verschoben.`);
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Datei konnte nicht verschoben werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Datei konnte nicht verschoben werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     }
   };
 
@@ -212,10 +229,12 @@ export function ProjectYearDetailView({
       await renameReceiptFile(yearNode.yearDirPath, item.relativeToYear, renameValue.trim());
       setRenamingKey(null);
       await onRefreshWorkspace();
+      toast.success('Datei umbenannt.');
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Datei konnte nicht umbenannt werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Datei konnte nicht umbenannt werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     }
   };
 
@@ -229,8 +248,11 @@ export function ProjectYearDetailView({
       });
       setConfirmDeleteKey(null);
       await onRefreshWorkspace();
+      toast.info('In den Papierkorb verschoben.');
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Datei konnte nicht gelöscht werden.');
+      const msg = err instanceof Error ? err.message : 'Datei konnte nicht gelöscht werden.';
+      setErrorBanner(msg);
+      toast.error(msg);
     }
   };
 

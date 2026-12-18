@@ -39,6 +39,7 @@ import {
   updateAppSettings,
 } from '../services/accountingBridge';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
+import { useToast } from '../components/common/ToastContext';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -115,6 +116,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     },
     ref,
   ) {
+  const toast = useToast();
   const [initialDraft] = useState<Partial<SettingsDraft> | null>(() => readSettingsDraft());
   const prevSettingsRef = useRef(settings);
 
@@ -290,6 +292,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
+    toast,
   ]);
 
   const isDesktop = hasAccountingDesktopApi();
@@ -330,11 +333,13 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       setApiKeyInput('');
       await onSettingsUpdated(updated);
       setSaveFeedback('Einstellungen wurden lokal gespeichert.');
+      toast.success('Einstellungen wurden lokal gespeichert.');
       return true;
     } catch (err) {
-      setErrorFeedback(
-        err instanceof Error ? err.message : 'Einstellungen konnten nicht gespeichert werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Einstellungen konnten nicht gespeichert werden.';
+      setErrorFeedback(msg);
+      toast.error(msg);
       return false;
     } finally {
       setSaving(false);
@@ -356,6 +361,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
+    toast,
   ]);
 
   useImperativeHandle(
@@ -402,11 +408,13 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       if (updated) {
         await onSettingsUpdated(updated);
         setSaveFeedback('Unterschrift-PNG gespeichert.');
+        toast.success('Unterschrift-PNG gespeichert.');
       }
     } catch (err) {
-      setErrorFeedback(
-        err instanceof Error ? err.message : 'Unterschrift konnte nicht geladen werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Unterschrift konnte nicht geladen werden.';
+      setErrorFeedback(msg);
+      toast.error(msg);
     }
   };
 
@@ -414,6 +422,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     const updated = await removeSignaturePng();
     await onSettingsUpdated(updated);
     setSaveFeedback('Unterschrift wurde entfernt.');
+    toast.info('Unterschrift wurde entfernt.');
   };
 
   const handleClearApiKey = async () => {
@@ -422,6 +431,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setApiKeyInput('');
     setAiTestResult(null);
     setSaveFeedback('Gespeicherter API-Key wurde entfernt.');
+    toast.info('Gespeicherter API-Key wurde entfernt.');
   };
 
   const handleTestAi = async () => {
@@ -459,7 +469,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
 
   return (
     <form onSubmit={handleSave} className="mx-auto max-w-4xl space-y-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="sticky top-0 z-20 -mx-6 -mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-slate-50/95 px-6 py-4 backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-950/95">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Einstellungen

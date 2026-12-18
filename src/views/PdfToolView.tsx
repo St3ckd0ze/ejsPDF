@@ -59,6 +59,7 @@ import { DocumentCard } from '../components/DocumentCard';
 import { PageLightboxModal } from '../components/PageLightboxModal';
 import { ExportSummaryPanel } from '../components/ExportSummaryPanel';
 import { ExportBar } from '../components/ExportBar';
+import { useToast } from '../components/common/ToastContext';
 
 interface FlatPageEntry {
   uid: string;
@@ -90,6 +91,7 @@ interface PdfToolViewProps {
 }
 
 export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
+  const toast = useToast();
   const [subTab, setSubTab] = useState<'edit' | 'export'>('edit');
   const [editorMode, setEditorMode] = useState<'docs' | 'pages'>('docs');
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -621,16 +623,19 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
             };
           }),
         );
-        setActionBanner(
-          `${totalBlanks} ${totalBlanks === 1 ? 'Leerseite wurde' : 'Leerseiten wurden'} erkannt und automatisch abgewählt.`,
-        );
+        const msg = `${totalBlanks} ${totalBlanks === 1 ? 'Leerseite wurde' : 'Leerseiten wurden'} erkannt und automatisch abgewählt.`;
+        setActionBanner(msg);
+        toast.info(msg);
       } else {
-        setActionBanner('Keine weißen Leerseiten gefunden – alle Seiten enthalten Inhalt.');
+        const msg = 'Keine weißen Leerseiten gefunden – alle Seiten enthalten Inhalt.';
+        setActionBanner(msg);
+        toast.success(msg);
       }
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Leerseiten-Prüfung fehlgeschlagen.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Leerseiten-Prüfung fehlgeschlagen.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setIsDetectingBlanks(false);
     }
@@ -651,14 +656,15 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       if (!res.canceled && res.targetDir) {
         clearAllRenderCaches();
         await onFilesSaved?.();
-        setActionBanner(
-          `${res.savedPaths.length} Einzelseiten wurden als separate PDFs gespeichert unter: ${res.targetDir}`,
-        );
+        const msg = `${res.savedPaths.length} Einzelseiten wurden als separate PDFs gespeichert unter: ${res.targetDir}`;
+        setActionBanner(msg);
+        toast.success(`${res.savedPaths.length} Einzelseiten gespeichert.`);
       }
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Aufteilen in Einzelseiten fehlgeschlagen.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Aufteilen in Einzelseiten fehlgeschlagen.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setIsSplitting(false);
     }
@@ -718,13 +724,15 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         clearAllRenderCaches();
         await onFilesSaved?.();
         setLastSavedPath(result.savedPath);
+        toast.success('PDF erfolgreich gespeichert.');
       }
     } catch (err) {
-      setErrorBanner(
+      const msg =
         err instanceof Error
           ? err.message
-          : 'Beim Zusammenführen des PDFs ist ein Fehler aufgetreten.',
-      );
+          : 'Beim Zusammenführen des PDFs ist ein Fehler aufgetreten.';
+      setErrorBanner(msg);
+      toast.error(msg);
     } finally {
       setIsMerging(false);
     }

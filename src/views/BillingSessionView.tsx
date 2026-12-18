@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -51,6 +51,7 @@ import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { ReceiptCanvasPreview } from '../components/review/ReceiptCanvasPreview';
 import { DatePicker } from '../components/common/DatePicker';
 import { ExportConfirmModal } from '../components/modals/ExportConfirmModal';
+import { useToast } from '../components/common/ToastContext';
 
 interface BillingSessionViewProps {
   session: BillingSession;
@@ -109,6 +110,7 @@ export function BillingSessionView({
   onPreviewReceipt,
   onRefreshWorkspace,
 }: BillingSessionViewProps) {
+  const toast = useToast();
   const [viewMode, setViewMode] = useState<'split' | 'table'>('split');
   const [rows, setRows] = useState<SessionRowState[]>(() =>
     session.receipts.map((receipt) => ({
@@ -144,6 +146,7 @@ export function BillingSessionView({
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportResult, setExportResult] = useState<BillingExportResult | null>(null);
+  const [exportSuccessModalOpen, setExportSuccessModalOpen] = useState(false);
   const [confirmUndoExport, setConfirmUndoExport] = useState(false);
   const [isUndoingExport, setIsUndoingExport] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{
@@ -275,18 +278,48 @@ export function BillingSessionView({
     try {
       await saveReceiptsMetadata(rows.map(toPatch));
       await onRefreshWorkspace();
-      setSaveMessage(
+      const msg =
         customMsg ??
-          'Alle Felder & Stempelpositionen wurden in .abrechnung_meta.json gespeichert.',
-      );
+        'Alle Felder & Stempelpositionen wurden in .abrechnung_meta.json gespeichert.';
+      setSaveMessage(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Metadaten konnten nicht gespeichert werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Metadaten konnten nicht gespeichert werden.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
+
+  const handleSaveMetaRef = useRef(handleSaveMeta);
+  handleSaveMetaRef.current = handleSaveMeta;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!saving && rows.length > 0) {
+          void handleSaveMetaRef.current();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rows.length, saving]);
+
+  useEffect(() => {
+    if (!exportSuccessModalOpen || isUndoingExport) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setExportSuccessModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [exportSuccessModalOpen, isUndoingExport]);
 
   const runAiForRowIndex = async (index: number): Promise<{ ok: boolean; fallbackReason?: string }> => {
     const targetRow = rows[index];
@@ -406,9 +439,12 @@ export function BillingSessionView({
       await onRefreshWorkspace();
 
       if (successCount > 0) {
-        setSaveMessage(`${successCount} Beleg(e) per KI ausgelesen und gespeichert.`);
+        const msg = `${successCount} Beleg(e) per KI ausgelesen und gespeichert.`;
+        setSaveMessage(msg);
+        toast.success(msg);
       } else if (lastWarning) {
         setErrorMessage(lastWarning);
+        toast.warning(lastWarning, 'KI-Scan');
       }
     } finally {
       setIsScanningAll(false);
@@ -484,6 +520,11 @@ export function BillingSessionView({
       });
       setExportModalOpen(false);
       setExportResult(res);
+      setExportSuccessModalOpen(true);
+      toast.success(
+        `Abrechnung erstellt (${res.billedCount} Belege${res.renamedCount > 0 ? ` · ${res.renamedCount} umbenannt` : ''}).`,
+        'Abrechnung fertig',
+      );
       if (res.updatedReceipts && res.updatedReceipts.length > 0) {
         const byOldPath = new Map(
           res.updatedReceipts.map((item) => [item.oldFilePath, item]),
@@ -507,11 +548,12 @@ export function BillingSessionView({
       }
       await onRefreshWorkspace();
     } catch (err) {
-      setErrorMessage(
+      const msg =
         err instanceof Error
           ? err.message
-          : 'Abrechnung konnte nicht generiert werden.',
-      );
+          : 'Abrechnung konnte nicht generiert werden.';
+      setErrorMessage(msg);
+      toast.error(msg, 'Export fehlgeschlagen');
     } finally {
       setIsExporting(false);
     }
@@ -524,6 +566,7 @@ export function BillingSessionView({
     try {
       const undoRes = await undoBillingExport(exportResult.historyId);
       setExportResult(null);
+      setExportSuccessModalOpen(false);
       setConfirmUndoExport(false);
       if (undoRes.restoredReceipts && undoRes.restoredReceipts.length > 0) {
         const byOldPath = new Map(
@@ -547,13 +590,14 @@ export function BillingSessionView({
         );
       }
       await onRefreshWorkspace();
-      setSaveMessage(
-        `Abrechnung vollständig rückgängig gemacht: ${undoRes.deletedFiles.length} Ausgabedatei(en) gelöscht, ${undoRes.restoredReceiptsCount} Beleg(e) zurückgesetzt.`,
-      );
+      const undoMsg = `Abrechnung vollständig rückgängig gemacht: ${undoRes.deletedFiles.length} Ausgabedatei(en) gelöscht, ${undoRes.restoredReceiptsCount} Beleg(e) zurückgesetzt.`;
+      setSaveMessage(undoMsg);
+      toast.success(undoMsg, 'Rückgängig gemacht');
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Abrechnung konnte nicht rückgängig gemacht werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Abrechnung konnte nicht rückgängig gemacht werden.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsUndoingExport(false);
     }
@@ -705,6 +749,58 @@ export function BillingSessionView({
             <X className="h-3 w-3" />
             <span>Abbrechen</span>
           </button>
+        </div>
+      )}
+
+      {exportResult && !exportSuccessModalOpen && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <div className="flex min-w-0 items-center gap-2 font-semibold">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span className="truncate">
+              Abrechnung erstellt ({exportResult.billedCount} Belege)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {window.ejsApi?.isElectron && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void window.ejsApi?.openPath(exportResult.pdfPath)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>PDF</span>
+                </button>
+                {exportResult.excelPath && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportResult.excelPath &&
+                      void window.ejsApi?.openPath(exportResult.excelPath)
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <FileSpreadsheet className="h-3 w-3" />
+                    <span>Excel</span>
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setExportSuccessModalOpen(true)}
+              className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
+            >
+              Details
+            </button>
+            <button
+              type="button"
+              onClick={onBack}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              Fertig &amp; Zurück
+            </button>
+          </div>
         </div>
       )}
 
@@ -1118,99 +1214,27 @@ export function BillingSessionView({
       {/* Export-Leiste (Meilenstein 4) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         {exportResult ? (
-          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/40">
-            <div className="flex items-start gap-2.5 text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-sm font-bold">
-                  Abrechnung erfolgreich erstellt ({exportResult.billedCount} Belege
-                  {exportResult.renamedCount > 0
-                    ? ` · ${exportResult.renamedCount} Originaldateien als erledigt umbenannt`
-                    : ''}
-                  )
-                </p>
-                <p className="truncate text-xs">
-                  PDF: <code>{exportResult.pdfPath}</code>
-                </p>
-                {exportResult.excelPath && (
-                  <p className="truncate text-xs">
-                    Excel: <code>{exportResult.excelPath}</code>
-                  </p>
-                )}
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                Abrechnung erstellt ({exportResult.billedCount} Belege)
+              </span>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {window.ejsApi?.isElectron && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void window.ejsApi?.openPath(exportResult.pdfPath)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    <span>PDF öffnen</span>
-                  </button>
-                  {exportResult.excelPath && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportResult.excelPath &&
-                        void window.ejsApi?.openPath(exportResult.excelPath)
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      <span>Excel öffnen</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void window.ejsApi?.showInFolder(exportResult.pdfPath)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    <span>Im Ordner zeigen</span>
-                  </button>
-                </>
-              )}
-              {exportResult.historyId &&
-                (confirmUndoExport ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isUndoingExport}
-                      onClick={() => void handleUndoCurrentExport()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                    >
-                      {isUndoingExport && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      <span>Endgültig rückgängig</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isUndoingExport}
-                      onClick={() => setConfirmUndoExport(false)}
-                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                    >
-                      Abbrechen
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmUndoExport(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Abrechnung rückgängig machen</span>
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setExportSuccessModalOpen(true)}
+                className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+              >
+                Ergebnis &amp; Aktionen anzeigen
+              </button>
               <button
                 type="button"
                 onClick={onBack}
-                className="ml-auto rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
               >
-                Fertig & Zurück
+                Fertig &amp; Zurück
               </button>
             </div>
           </div>
@@ -1261,6 +1285,144 @@ export function BillingSessionView({
         onClose={() => !isExporting && setExportModalOpen(false)}
         onConfirm={handleConfirmExport}
       />
+
+      {exportResult && exportSuccessModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-6 shadow-2xl dark:border-emerald-900/70 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Abrechnung erfolgreich erstellt
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {exportResult.billedCount}{' '}
+                    {exportResult.billedCount === 1 ? 'Beleg' : 'Belege'}
+                    {exportResult.renamedCount > 0
+                      ? ` · ${exportResult.renamedCount} Originaldatei(en) als erledigt umbenannt`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isUndoingExport}
+                onClick={() => setExportSuccessModalOpen(false)}
+                aria-label="Dialog schließen"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <p className="break-all">
+                <span className="font-semibold">PDF:</span> <code>{exportResult.pdfPath}</code>
+              </p>
+              {exportResult.excelPath && (
+                <p className="break-all">
+                  <span className="font-semibold">Excel:</span>{' '}
+                  <code>{exportResult.excelPath}</code>
+                </p>
+              )}
+            </div>
+
+            {window.ejsApi?.isElectron && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void window.ejsApi?.openPath(exportResult.pdfPath)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>PDF öffnen</span>
+                </button>
+                {exportResult.excelPath && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportResult.excelPath &&
+                      void window.ejsApi?.openPath(exportResult.excelPath)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span>Excel öffnen</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void window.ejsApi?.showInFolder(exportResult.pdfPath)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>Im Ordner zeigen</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div>
+                {exportResult.historyId &&
+                  (confirmUndoExport ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isUndoingExport}
+                        onClick={() => void handleUndoCurrentExport()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        {isUndoingExport && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span>Endgültig rückgängig</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isUndoingExport}
+                        onClick={() => setConfirmUndoExport(false)}
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        Abbrechen
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmUndoExport(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Rückgängig machen</span>
+                    </button>
+                  ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExportSuccessModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  Weiter ansehen
+                </button>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                >
+                  Fertig &amp; Zurück
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

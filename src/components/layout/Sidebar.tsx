@@ -198,29 +198,27 @@ export function Sidebar({
           disabled={updateState.phase === 'checking' || updateState.phase === 'downloading'}
           title={updateState.message || `Version v${updateState.currentVersion} auf Updates prüfen`}
           className={clsx(
-            'flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60',
+            'flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60',
             updateState.phase === 'available' || updateState.phase === 'downloaded'
               ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800',
           )}
         >
-          <span className="flex items-center gap-2 truncate">
-            {updateState.phase === 'checking' || updateState.phase === 'downloading' ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="truncate">
-              {updateState.phase === 'checking'
-                ? 'Suche Updates...'
-                : updateState.phase === 'downloading'
-                  ? `Lädt (${updateState.downloadProgress ?? 0}%)`
-                  : updateState.phase === 'downloaded'
-                    ? `Update v${updateState.availableVersion} bereit`
-                    : updateState.phase === 'available'
-                      ? `Update v${updateState.availableVersion}`
-                      : 'Updates suchen'}
-            </span>
+          {updateState.phase === 'checking' || updateState.phase === 'downloading' ? (
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+          ) : (
+            <Download className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span className="truncate">
+            {updateState.phase === 'checking'
+              ? 'Suche Updates...'
+              : updateState.phase === 'downloading'
+                ? `Lädt (${updateState.downloadProgress ?? 0}%)`
+                : updateState.phase === 'downloaded'
+                  ? `Update v${updateState.availableVersion} bereit`
+                  : updateState.phase === 'available'
+                    ? `Update v${updateState.availableVersion}`
+                    : 'Updates suchen'}
           </span>
           {(updateState.phase === 'available' || updateState.phase === 'downloaded') && (
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />

@@ -59,6 +59,7 @@ import { TrashView } from './views/TrashView';
 import { CreateProjectModal } from './components/modals/CreateProjectModal';
 import { CreateYearModal } from './components/modals/CreateYearModal';
 import { ReceiptPreviewModal } from './components/modals/ReceiptPreviewModal';
+import { useToast } from './components/common/ToastContext';
 
 const INITIAL_SETTINGS: AppSettings = {
   rootDir: '',
@@ -106,7 +107,7 @@ const INITIAL_WORKSPACE: WorkspaceScanResult = {
 };
 
 const INITIAL_UPDATE_STATE: AppUpdateState = {
-  currentVersion: '0.2.1',
+  currentVersion: '0.2.2',
   platform: 'web',
   isPackaged: false,
   isPortable: false,
@@ -115,6 +116,7 @@ const INITIAL_UPDATE_STATE: AppUpdateState = {
 };
 
 export default function App() {
+  const toast = useToast();
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     const stored = localStorage.getItem('ejspdf-theme');
     if (stored) return stored === 'dark';
@@ -143,6 +145,8 @@ export default function App() {
   const [createYearProject, setCreateYearProject] = useState<ScannedProjectNode | null>(null);
 
   const settingsViewRef = useRef<SettingsViewHandle>(null);
+  const lastScanAtRef = useRef(0);
+  const scanningInFlightRef = useRef(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
 
@@ -168,6 +172,7 @@ export default function App() {
   }, [settingsDirty]);
 
   const refreshWorkspace = useCallback(async (customRootDir?: string) => {
+    scanningInFlightRef.current = true;
     setIsScanning(true);
     try {
       const [scan, trash, registry, history] = await Promise.all([
@@ -180,10 +185,39 @@ export default function App() {
       setTrashItems(trash);
       setCostCenterEntries(registry);
       setBillingHistory(history);
+      lastScanAtRef.current = Date.now();
     } finally {
+      scanningInFlightRef.current = false;
       setIsScanning(false);
     }
   }, []);
+
+  const triggerAutoRefresh = useCallback(
+    (minIntervalMs = 2000) => {
+      if (!settings.rootDir || scanningInFlightRef.current) return;
+      if (Date.now() - lastScanAtRef.current < minIntervalMs) return;
+      void refreshWorkspace(settings.rootDir);
+    },
+    [refreshWorkspace, settings.rootDir],
+  );
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (activeBillingSession || activeNav === 'settings') return;
+      triggerAutoRefresh(3000);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !activeBillingSession && activeNav !== 'settings') {
+        triggerAutoRefresh(3000);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [activeBillingSession, activeNav, triggerAutoRefresh]);
 
   useEffect(() => {
     const init = async () => {
@@ -257,6 +291,9 @@ export default function App() {
       setActiveNav(nav);
       setSelectedTarget(null);
       setActiveBillingSession(null);
+      if (nav === 'dashboard' || nav === 'baab' || nav === 'cost-centers' || nav === 'trash') {
+        triggerAutoRefresh(1500);
+      }
     };
     if (activeNav === 'settings' && settingsDirty && nav !== 'settings') {
       setPendingNavAction(() => execute);
@@ -293,6 +330,23 @@ export default function App() {
     setUpdateBannerDismissed(false);
     const next = await checkForAppUpdates();
     setUpdateState(next);
+    if (next.phase === 'available') {
+      toast.info(
+        next.message || `Neue Version v${next.availableVersion} ist verfügbar.`,
+        'Update verfügbar',
+      );
+    } else if (next.phase === 'downloaded') {
+      toast.success(
+        next.message || `Update v${next.availableVersion} ist bereit zur Installation.`,
+        'Update bereit',
+      );
+    } else if (next.phase === 'not-available') {
+      toast.success(next.message || `ejsPDF v${next.currentVersion} ist aktuell.`);
+    } else if (next.phase === 'error') {
+      toast.error(next.message || 'Update-Prüfung fehlgeschlagen.', 'Update-Fehler');
+    } else if (next.phase === 'unsupported' && next.message) {
+      toast.info(next.message);
+    }
   };
 
   const showUpdateBanner =
@@ -393,7 +447,10 @@ export default function App() {
             <BillingSessionView
               session={activeBillingSession}
               settings={settings}
-              onBack={() => setActiveBillingSession(null)}
+              onBack={() => {
+                setActiveBillingSession(null);
+                triggerAutoRefresh(1000);
+              }}
               onPreviewReceipt={setPreviewReceipt}
               onRefreshWorkspace={() => refreshWorkspace(settings.rootDir)}
             />
@@ -403,7 +460,10 @@ export default function App() {
               yearNode={activeDetail.yearNode}
               billingHistory={billingHistory}
               onUndoBilling={handleUndoBilling}
-              onBack={() => setSelectedTarget(null)}
+              onBack={() => {
+                setSelectedTarget(null);
+                triggerAutoRefresh(1000);
+              }}
               onRefreshWorkspace={() => refreshWorkspace(settings.rootDir)}
               onPreviewReceipt={setPreviewReceipt}
               onStartBillingSession={setActiveBillingSession}
@@ -495,7 +555,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
                 <AlertTriangle className="h-5 w-5" />

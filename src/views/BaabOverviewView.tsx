@@ -30,6 +30,7 @@ import { extractReceiptsBatchForUi } from '../services/aiClientHelper';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { formatEuro } from '../utils/currency';
 import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
+import { useToast } from '../components/common/ToastContext';
 
 interface BaabOverviewViewProps {
   settings: AppSettings;
@@ -54,6 +55,7 @@ export function BaabOverviewView({
   onStartBillingSession,
   onRefreshWorkspace,
 }: BaabOverviewViewProps) {
+  const toast = useToast();
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | CategoryName>('ALL');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
@@ -203,15 +205,19 @@ export function BaabOverviewView({
       await onRefreshWorkspace();
 
       if (successCount > 0) {
+        const msg = `${successCount} von ${targets.length} Belegen erfolgreich per KI ausgelesen. Die Live-Summe wurde aktualisiert.`;
         setScanNotice({
           type: 'success',
-          text: `${successCount} von ${targets.length} Belegen erfolgreich per KI ausgelesen. Die Live-Summe wurde aktualisiert.`,
+          text: msg,
         });
+        toast.success(msg);
       } else if (lastFallback) {
+        const msg = `${lastFallback} Du kannst auf „Review & Stempel öffnen“ klicken und Beträge im Split-View manuell eintragen.`;
         setScanNotice({
           type: 'warning',
-          text: `${lastFallback} Du kannst auf „Review & Stempel öffnen“ klicken und Beträge im Split-View manuell eintragen.`,
+          text: msg,
         });
+        toast.warning(msg, 'KI-Scan');
       }
     } finally {
       setIsScanningAi(false);

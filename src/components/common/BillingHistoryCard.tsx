@@ -9,6 +9,7 @@ import {
 import clsx from 'clsx';
 import type { BillingHistoryEntry, BillingMode, UndoBillingResult } from '../../types/accounting';
 import { formatEuro } from '../../utils/currency';
+import { useToast } from './ToastContext';
 
 interface BillingHistoryCardProps {
   entries: BillingHistoryEntry[];
@@ -36,6 +37,7 @@ export function BillingHistoryCard({
   title = 'Fertige Abrechnungen (rückgängig machbar)',
   onUndoBilling,
 }: BillingHistoryCardProps) {
+  const toast = useToast();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -52,13 +54,14 @@ export function BillingHistoryCard({
     try {
       const res = await onUndoBilling(entry.id);
       setConfirmId(null);
-      setFeedback(
-        `„${entry.pdfFileName}“ vollständig rückgängig gemacht: ${res.deletedFiles.length} Ausgabedatei(en) gelöscht, ${res.restoredReceiptsCount} Beleg(e) auf offen gesetzt${res.renamedBackCount > 0 ? ` (${res.renamedBackCount} wieder umbenannt)` : ''}.`,
-      );
+      const msg = `„${entry.pdfFileName}“ vollständig rückgängig gemacht: ${res.deletedFiles.length} Ausgabedatei(en) gelöscht, ${res.restoredReceiptsCount} Beleg(e) auf offen gesetzt${res.renamedBackCount > 0 ? ` (${res.renamedBackCount} wieder umbenannt)` : ''}.`;
+      setFeedback(msg);
+      toast.success(msg, 'Rückgängig gemacht');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Abrechnung konnte nicht rückgängig gemacht werden.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Abrechnung konnte nicht rückgängig gemacht werden.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusyId(null);
     }

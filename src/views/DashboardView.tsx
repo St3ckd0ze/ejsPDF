@@ -43,6 +43,7 @@ import { extractReceiptsBatchForUi } from '../services/aiClientHelper';
 import { formatEuro, parseGermanAmount } from '../utils/currency';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
 import { BillingHistoryCard } from '../components/common/BillingHistoryCard';
+import { useToast } from '../components/common/ToastContext';
 
 interface DashboardViewProps {
   settings: AppSettings;
@@ -79,6 +80,7 @@ export function DashboardView({
   onDeleteCategory,
   onRefreshWorkspace,
 }: DashboardViewProps) {
+  const toast = useToast();
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | 'ALL'>('ALL');
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -144,49 +146,58 @@ export function DashboardView({
   }, [searchQuery, selectedCategory, selectedYear, workspace.projects]);
 
   const filteredFinancials = useMemo(() => {
-    let baabTotal = 0;
-    let bavoTotal = 0;
-    let otherTotal = 0;
-    let totalAmount = 0;
+    let baabOpenAmount = 0;
+    let bavoOpenAmount = 0;
+    let otherOpenAmount = 0;
     let advanceTotal = 0;
     let openBaab = 0;
     let doneBaab = 0;
     let openBavo = 0;
-    let otherCount = 0;
+    let openOtherCount = 0;
     const unscannedReceipts: ScannedReceiptItem[] = [];
+    const untreatedReceipts: ScannedReceiptItem[] = [];
 
     for (const p of filteredProjects) {
       for (const y of p.years) {
-        baabTotal += y.baabTotalAmount;
-        bavoTotal += y.bavoTotalAmount;
-        otherTotal += y.otherTotalAmount;
-        totalAmount += y.totalAmount;
         if (typeof y.bavoAdvanceAmount === 'number') {
           advanceTotal += y.bavoAdvanceAmount;
         }
         openBaab += y.baabOpenCount;
         doneBaab += y.baabDoneCount;
         openBavo += y.bavoOpenCount;
-        otherCount += y.otherCount + y.looseCount;
         for (const r of y.receipts) {
-          if (r.amount === null) {
-            unscannedReceipts.push(r);
+          if (r.status === 'open') {
+            const amount = typeof r.amount === 'number' && !Number.isNaN(r.amount) ? r.amount : 0;
+            if (r.bucket === 'BAAB') {
+              baabOpenAmount += amount;
+            } else if (r.bucket === 'BAVO') {
+              bavoOpenAmount += amount;
+            } else {
+              otherOpenAmount += amount;
+              openOtherCount += 1;
+            }
+            if (r.amount === null) {
+              unscannedReceipts.push(r);
+            }
+            if (r.amount === null || !r.purpose.trim() || !r.receiptDate.trim()) {
+              untreatedReceipts.push(r);
+            }
           }
         }
       }
     }
 
     return {
-      baabTotal: Math.round(baabTotal * 100) / 100,
-      bavoTotal: Math.round(bavoTotal * 100) / 100,
-      otherTotal: Math.round(otherTotal * 100) / 100,
-      totalAmount: Math.round(totalAmount * 100) / 100,
+      baabOpenAmount: Math.round(baabOpenAmount * 100) / 100,
+      bavoOpenAmount: Math.round(bavoOpenAmount * 100) / 100,
+      otherOpenAmount: Math.round(otherOpenAmount * 100) / 100,
       advanceTotal: Math.round(advanceTotal * 100) / 100,
       openBaab,
       doneBaab,
       openBavo,
-      otherCount,
+      openOtherCount,
       unscannedReceipts,
+      untreatedReceipts,
     };
   }, [filteredProjects]);
 
@@ -247,12 +258,17 @@ export function DashboardView({
       await onRefreshWorkspace();
 
       if (successCount > 0) {
-        setScanMessage(`${scopeLabel}: ${successCount} von ${targets.length} Beleg(en) ausgelesen & gespeichert.`);
+        const msg = `${scopeLabel}: ${successCount} von ${targets.length} Beleg(en) ausgelesen & gespeichert.`;
+        setScanMessage(msg);
+        toast.success(msg);
       } else if (lastError) {
         setScanError(lastError);
+        toast.warning(lastError, 'KI-Scan');
       }
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : 'Scan fehlgeschlagen.');
+      const msg = err instanceof Error ? err.message : 'Scan fehlgeschlagen.';
+      setScanError(msg);
+      toast.error(msg, 'KI-Scan fehlgeschlagen');
     } finally {
       setIsScanningReceipts(false);
       setScanProgress(null);
@@ -266,14 +282,19 @@ export function DashboardView({
       const trimmed = advanceDraft.trim();
       const parsed = trimmed === '' ? null : parseGermanAmount(trimmed);
       if (trimmed !== '' && parsed === null) {
-        setScanError('Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).');
+        const msg = 'Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).';
+        setScanError(msg);
+        toast.warning(msg);
         return;
       }
       await updateYearAdvanceAmount(yearDirPath, parsed);
       setEditingAdvanceDir(null);
       await onRefreshWorkspace();
+      toast.success('Barvorschuss wurde gespeichert.');
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.');
+      const msg = err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.';
+      setScanError(msg);
+      toast.error(msg);
     } finally {
       setSavingAdvance(false);
     }
@@ -851,7 +872,7 @@ export function DashboardView({
         </div>
       )}
 
-      {/* KPI-Leiste mit Jahressummen (BAAB, BAVO, Andere Ausgaben, Gesamt) */}
+      {/* KPI-Leiste: Nur offene Beträge + unbehandelte Belege */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
@@ -860,10 +881,10 @@ export function DashboardView({
         >
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              BAAB ({selectedYear === 'ALL' ? 'Alle Jahre' : selectedYear})
+              BAAB (Offen)
             </p>
             <p className="mt-1 text-xl font-bold text-amber-600 dark:text-amber-400">
-              {formatEuro(filteredFinancials.baabTotal)}
+              {formatEuro(filteredFinancials.baabOpenAmount)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               {filteredFinancials.openBaab} offen · {filteredFinancials.doneBaab} erl.
@@ -877,10 +898,10 @@ export function DashboardView({
         <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              BAVO ({selectedYear === 'ALL' ? 'Alle Jahre' : selectedYear})
+              BAVO (Offen)
             </p>
             <p className="mt-1 text-xl font-bold text-sky-700 dark:text-sky-300">
-              {formatEuro(filteredFinancials.bavoTotal)}
+              {formatEuro(filteredFinancials.bavoOpenAmount)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               {filteredFinancials.openBavo} offen
@@ -897,13 +918,14 @@ export function DashboardView({
         <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Andere Ausgaben
+              Andere Ausgaben (Offen)
             </p>
             <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-              {formatEuro(filteredFinancials.otherTotal)}
+              {formatEuro(filteredFinancials.otherOpenAmount)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              {filteredFinancials.otherCount} Belege (ohne BAAB/BAVO)
+              {filteredFinancials.openOtherCount}{' '}
+              {filteredFinancials.openOtherCount === 1 ? 'offener Beleg' : 'offene Belege'} (ohne BAAB/BAVO)
             </p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -911,25 +933,64 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          disabled={filteredFinancials.unscannedReceipts.length === 0 || isScanningReceipts}
+          onClick={() =>
+            void handleScanReceiptList(
+              filteredFinancials.unscannedReceipts,
+              selectedYear === 'ALL' ? 'Alle Jahre' : selectedYear,
+            )
+          }
+          title={
+            filteredFinancials.unscannedReceipts.length > 0
+              ? 'Klicken, um alle offenen Belege ohne Betrag per KI zu scannen'
+              : 'Alle offenen Belege haben bereits einen Betrag'
+          }
+          className={clsx(
+            'flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition dark:border-slate-800 dark:bg-slate-900',
+            filteredFinancials.unscannedReceipts.length > 0 && !isScanningReceipts
+              ? 'cursor-pointer hover:border-indigo-400'
+              : 'cursor-default',
+          )}
+        >
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Gesamt ({selectedYear === 'ALL' ? 'Alle Jahre' : selectedYear})
+              Unbehandelte Belege
             </p>
-            <p className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-400">
-              {formatEuro(filteredFinancials.totalAmount)}
+            <p
+              className={clsx(
+                'mt-1 text-xl font-bold',
+                filteredFinancials.untreatedReceipts.length > 0
+                  ? 'text-indigo-700 dark:text-indigo-300'
+                  : 'text-emerald-700 dark:text-emerald-400',
+              )}
+            >
+              {filteredFinancials.untreatedReceipts.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              {workspace.summary.totalDoneQuittungen} fertige Quittungen
-              {filteredFinancials.unscannedReceipts.length > 0
-                ? ` · ${filteredFinancials.unscannedReceipts.length} offen`
-                : ''}
+              {filteredFinancials.untreatedReceipts.length === 0
+                ? 'Alle offenen Belege erfasst'
+                : filteredFinancials.unscannedReceipts.length > 0
+                  ? `${filteredFinancials.unscannedReceipts.length} ohne Betrag · Klick für KI-Scan`
+                  : `${filteredFinancials.untreatedReceipts.length} ohne Datum/Zweck`}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-            <CheckCircle2 className="h-5 w-5" />
+          <div
+            className={clsx(
+              'flex h-10 w-10 items-center justify-center rounded-xl',
+              filteredFinancials.untreatedReceipts.length > 0
+                ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
+                : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
+            )}
+          >
+            {filteredFinancials.untreatedReceipts.length > 0 ? (
+              <Bot className="h-5 w-5" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5" />
+            )}
           </div>
-        </div>
+        </button>
       </section>
 
       {/* Filter- & Suchleiste + Kategorieverwaltung */}

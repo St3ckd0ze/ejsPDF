@@ -150,8 +150,24 @@ function getAppIcon() {
   return img.isEmpty() ? undefined : img;
 }
 
+function adjustWindowZoom(
+  win: BrowserWindow | null | undefined,
+  action: 'in' | 'out' | 'reset',
+): void {
+  if (!win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  if (action === 'reset') {
+    wc.setZoomLevel(0);
+    return;
+  }
+  const current = wc.getZoomLevel();
+  const next = action === 'in' ? Math.min(5, current + 0.5) : Math.max(-3, current - 0.5);
+  wc.setZoomLevel(Math.round(next * 10) / 10);
+}
+
 function setupApplicationMenu(): void {
   const isMac = process.platform === 'darwin';
+  const zoomAccelerator = (key: string) => (isMac ? `Command+${key}` : `Control+${key}`);
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac
       ? [
@@ -189,9 +205,27 @@ function setupApplicationMenu(): void {
         { role: 'reload', label: 'Neu laden' },
         { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' },
         { type: 'separator' },
-        { role: 'resetZoom', label: 'Originalgröße' },
-        { role: 'zoomIn', label: 'Vergrößern' },
-        { role: 'zoomOut', label: 'Verkleinern' },
+        {
+          label: 'Originalgröße',
+          accelerator: zoomAccelerator('0'),
+          registerAccelerator: false,
+          click: (_item, focusedWindow) =>
+            adjustWindowZoom(focusedWindow as BrowserWindow | undefined, 'reset'),
+        },
+        {
+          label: 'Vergrößern',
+          accelerator: zoomAccelerator('+'),
+          registerAccelerator: false,
+          click: (_item, focusedWindow) =>
+            adjustWindowZoom(focusedWindow as BrowserWindow | undefined, 'in'),
+        },
+        {
+          label: 'Verkleinern',
+          accelerator: zoomAccelerator('-'),
+          registerAccelerator: false,
+          click: (_item, focusedWindow) =>
+            adjustWindowZoom(focusedWindow as BrowserWindow | undefined, 'out'),
+        },
         { type: 'separator' },
         { role: 'togglefullscreen', label: 'Vollbild' },
       ],
@@ -224,6 +258,41 @@ function createMainWindow(): BrowserWindow {
       nodeIntegration: false,
       sandbox: false,
     },
+  });
+
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+
+    const primaryModifier = process.platform === 'darwin' ? input.meta : input.control;
+
+    if (primaryModifier && !input.alt) {
+      const key = input.key;
+      const code = input.code;
+      if (key === '+' || key === '=' || code === 'NumpadAdd') {
+        event.preventDefault();
+        adjustWindowZoom(win, 'in');
+        return;
+      }
+      if (key === '-' || code === 'NumpadSubtract') {
+        event.preventDefault();
+        adjustWindowZoom(win, 'out');
+        return;
+      }
+      if (key === '0' || code === 'Numpad0') {
+        event.preventDefault();
+        adjustWindowZoom(win, 'reset');
+        return;
+      }
+    }
+
+    if (input.key === 'F5' && !input.alt && !input.control && !input.meta) {
+      event.preventDefault();
+      if (input.shift) {
+        win.webContents.reloadIgnoringCache();
+      } else {
+        win.webContents.reload();
+      }
+    }
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
