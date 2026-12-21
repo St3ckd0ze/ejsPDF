@@ -62,7 +62,7 @@ ejsPDF/
 │   │   ├── pdfRenderer.ts    # pdfjs-dist Renderer & zeilenweiser Text-Layer-Extraktor
 │   │   └── documentSorting.ts# Sortier- & Formatierungs-Helfer
 │   ├── components/
-│   │   ├── common/           # DatePicker, BillingHistoryCard, ErrorBoundary
+│   │   ├── common/           # DatePicker, BillingHistoryCard, ErrorBoundary, ToastContext, StartupSplash
 │   │   ├── layout/Sidebar.tsx# Hauptnavigation (Dashboard, BAAB, PDF-Werkzeug, Papierkorb, Einstellungen)
 │   │   ├── modals/           # CreateProjectModal, CreateYearModal, ReceiptPreviewModal, ExportConfirmModal
 │   │   ├── review/           # ReceiptCanvasPreview (Zoom 250%, Bon/A4, Stempel aus/an, Abdeckfelder + Pipette)

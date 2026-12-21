@@ -60,6 +60,7 @@ import { CreateProjectModal } from './components/modals/CreateProjectModal';
 import { CreateYearModal } from './components/modals/CreateYearModal';
 import { ReceiptPreviewModal } from './components/modals/ReceiptPreviewModal';
 import { useToast } from './components/common/ToastContext';
+import { StartupSplash, type BootPhase } from './components/common/StartupSplash';
 
 const INITIAL_SETTINGS: AppSettings = {
   rootDir: '',
@@ -107,7 +108,7 @@ const INITIAL_WORKSPACE: WorkspaceScanResult = {
 };
 
 const INITIAL_UPDATE_STATE: AppUpdateState = {
-  currentVersion: '0.2.5',
+  currentVersion: '0.2.6',
   platform: 'web',
   isPackaged: false,
   isPortable: false,
@@ -137,6 +138,10 @@ export default function App() {
   const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
   const [billingHistory, setBillingHistory] = useState<BillingHistoryEntry[]>([]);
   const [isScanning, setIsScanning] = useState(false);
+
+  const [bootPhase, setBootPhase] = useState<BootPhase>('booting');
+  const [bootProgress, setBootProgress] = useState(15);
+  const [bootStatus, setBootStatus] = useState('Lade Einstellungen…');
 
   const [updateState, setUpdateState] = useState<AppUpdateState>(INITIAL_UPDATE_STATE);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
@@ -220,12 +225,45 @@ export default function App() {
   }, [activeBillingSession, activeNav, triggerAutoRefresh]);
 
   useEffect(() => {
+    let cancelled = false;
+    let exitTimer: number | undefined;
+    let doneTimer: number | undefined;
+
     const init = async () => {
-      const [loaded, upd] = await Promise.all([getAppSettings(), getAppUpdateState()]);
-      setSettings(loaded);
-      setUpdateState(upd);
-      if (loaded.rootDir) {
-        await refreshWorkspace(loaded.rootDir);
+      const startedAt = Date.now();
+      const prefersReducedMotion =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      const minSplashMs = prefersReducedMotion ? 150 : 750;
+
+      try {
+        setBootProgress(20);
+        setBootStatus('Lade Einstellungen…');
+        const [loaded, upd] = await Promise.all([getAppSettings(), getAppUpdateState()]);
+        if (cancelled) return;
+        setSettings(loaded);
+        setUpdateState(upd);
+
+        if (loaded.rootDir) {
+          setBootProgress(55);
+          setBootStatus('Lese Abrechnungsordner ein…');
+          await refreshWorkspace(loaded.rootDir).catch(() => {});
+        }
+      } finally {
+        if (!cancelled) {
+          setBootProgress(100);
+          setBootStatus('Bereit');
+          const elapsed = Date.now() - startedAt;
+          const remaining = Math.max(0, minSplashMs - elapsed);
+          exitTimer = window.setTimeout(() => {
+            if (cancelled) return;
+            setBootPhase('exiting');
+            doneTimer = window.setTimeout(() => {
+              if (!cancelled) {
+                setBootPhase('done');
+              }
+            }, prefersReducedMotion ? 50 : 380);
+          }, remaining);
+        }
       }
     };
     void init();
@@ -236,7 +274,12 @@ export default function App() {
         setUpdateBannerDismissed(false);
       }
     });
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      if (exitTimer !== undefined) window.clearTimeout(exitTimer);
+      if (doneTimer !== undefined) window.clearTimeout(doneTimer);
+      unsubscribe();
+    };
   }, [refreshWorkspace]);
 
   const handleSettingsUpdated = async (next: AppSettings) => {
@@ -358,7 +401,17 @@ export default function App() {
       updateState.phase === 'error');
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <>
+      <StartupSplash
+        phase={bootPhase}
+        progress={bootProgress}
+        statusText={bootStatus}
+        version={updateState.currentVersion}
+      />
+      <div
+        aria-hidden={bootPhase !== 'done'}
+        className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+      >
       <Sidebar
         activeNav={activeNav}
         onSelectNav={handleSelectNav}
@@ -472,6 +525,7 @@ export default function App() {
             <DashboardView
               settings={settings}
               workspace={workspace}
+              isScanning={isScanning}
               billingHistory={billingHistory}
               onUndoBilling={handleUndoBilling}
               hasDesktopApi={hasAccountingDesktopApi()}
@@ -616,6 +670,7 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

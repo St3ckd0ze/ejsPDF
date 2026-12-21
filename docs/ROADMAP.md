@@ -71,6 +71,7 @@
 - [x] **`v0.2.3` Hotfix:** Optionale zusätzliche, frei verschieb- und skalierbare Stempel (`extraStamps`) auf **jeder beliebigen Seite** per **`+ Stempel`**-Button (ideal für PDFs mit mehreren Quittungen), Persistenz in `.abrechnung_meta.json`, Rendering auch bei ausgeblendetem Standard-Stempel auf Seite 1 (`ReceiptCanvasPreview.tsx`, `billingExportService.ts`), sowie Fix der `Command+Plus` Accelerator-Warnung in `electron/main.ts`
 - [x] **`v0.2.4` macOS 1-Klick-Updater:** Direkte Updates auf macOS via `curl` + `ditto -xk` (ohne Safari-Download, ohne `.dmg` und ohne `com.apple.quarantine`) inkl. automatischem Tausch, Admin-/Standardbenutzer-Fallback (`~/Applications/ejsPDF.app`), `xattr -cr`, Neustart (`updaterService.ts`, `macUpdaterHelpers.ts`) sowie eigenständigem Skript `scripts/update-mac.command`
 - [x] **`v0.2.5` Windows-CI-Fix:** `path.posix.resolve`/`path.posix.join` in `macUpdaterHelpers.ts`, damit die macOS-Pfadtests auch auf `windows-latest` grün laufen
+- [x] **`v0.2.6` Startup-Splash-Screen:** Moderner Apple-Style Loading-Screen mit animiertem EJS-Logo, Glas-Reflex, sanfter Aura und nativem `<progress>` (`StartupSplash.tsx`, `src/index.css`) – unterdrückt kurzes Aufblitzen von „Konfigurierter Hauptordner nicht gefunden“ beim App-Start (`App.tsx`, `DashboardView.tsx`)
 
 ## Optional / Nächste Schritte
 - [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)

@@ -48,6 +48,7 @@ import { useToast } from '../components/common/ToastContext';
 interface DashboardViewProps {
   settings: AppSettings;
   workspace: WorkspaceScanResult;
+  isScanning?: boolean;
   billingHistory: BillingHistoryEntry[];
   onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   hasDesktopApi: boolean;
@@ -67,6 +68,7 @@ const DEFAULT_CATEGORIES: CategoryName[] = ['Freizeiten', 'Projekte', 'Seminare'
 export function DashboardView({
   settings,
   workspace,
+  isScanning = false,
   billingHistory,
   onUndoBilling,
   hasDesktopApi,
@@ -406,7 +408,7 @@ export function DashboardView({
     );
   }
 
-  if (!workspace.exists) {
+  if (!workspace.exists && (!isScanning || Boolean(workspace.scannedAt))) {
     return (
       <div className="mx-auto max-w-2xl rounded-2xl border border-rose-200 bg-rose-50 p-6 dark:border-rose-900/60 dark:bg-rose-950/30">
         <h2 className="text-base font-bold text-rose-900 dark:text-rose-200">
