@@ -25,7 +25,6 @@ contextBridge.exposeInMainWorld('ejsApi', {
   notifyAppReady: () => {
     ipcRenderer.send('ejs:app-ready');
   },
-  previewSplash: (style: string) => ipcRenderer.invoke('ejs:preview-splash', style),
 });
 
 contextBridge.exposeInMainWorld('accountingApi', {

@@ -219,7 +219,6 @@ function createSplashWindow(style: SplashStyle): BrowserWindow {
   return splash;
 }
 
-let activePreviewSplash: BrowserWindow | null = null;
 let onAppReadyCallback: (() => void) | null = null;
 
 function adjustWindowZoom(
@@ -601,30 +600,6 @@ function registerIpcHandlers(): void {
 
   ipcMain.on('ejs:app-ready', () => {
     onAppReadyCallback?.();
-  });
-
-  ipcMain.handle('ejs:preview-splash', async () => {
-    if (activePreviewSplash && !activePreviewSplash.isDestroyed()) {
-      activePreviewSplash.close();
-      activePreviewSplash = null;
-    }
-    const previewWin = createSplashWindow('riot-split');
-    activePreviewSplash = previewWin;
-
-    setTimeout(() => {
-      if (previewWin.isDestroyed()) return;
-      void previewWin.webContents
-        .executeJavaScript("document.body.classList.add('is-exiting')")
-        .catch(() => {});
-      setTimeout(() => {
-        if (!previewWin.isDestroyed()) {
-          previewWin.close();
-        }
-        if (activePreviewSplash === previewWin) {
-          activePreviewSplash = null;
-        }
-      }, 260);
-    }, 2250);
   });
 }
 

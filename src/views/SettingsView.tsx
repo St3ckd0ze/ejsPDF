@@ -1006,26 +1006,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
               </p>
             </div>
           </label>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                Start-Animation (Transparenter Desktop-Launch)
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Rahmenlose Riot-Style-Startanimation direkt über dem Desktop.
-              </p>
-            </div>
-            {window.ejsApi?.isElectron && (
-              <button
-                type="button"
-                onClick={() => void window.ejsApi?.previewSplash('riot-split')}
-                className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                Start-Animation testen
-              </button>
-            )}
-          </div>
         </div>
       </section>
 

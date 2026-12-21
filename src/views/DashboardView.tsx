@@ -461,9 +461,10 @@ export function DashboardView({
     return (
       <div
         key={yr.yearDirPath}
-        className="space-y-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50"
+        className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/50"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Zeile 1: Identität links, Aktionen rechts */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-slate-200/80 px-2.5 py-1 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-100">
               {yr.year}
@@ -477,105 +478,6 @@ export function DashboardView({
                 Keine KSt.
               </span>
             )}
-
-            {/* Status BAAB */}
-            <span
-              className={clsx(
-                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                yr.baabOpenCount > 0
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
-                  : yr.baabDoneCount > 0
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
-                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
-              )}
-            >
-              <span>BAAB:</span>
-              {yr.baabOpenCount > 0 ? (
-                <strong>{yr.baabOpenCount} offen</strong>
-              ) : yr.baabDoneCount > 0 ? (
-                <span>{yr.baabDoneCount} erl.</span>
-              ) : (
-                <span>0</span>
-              )}
-              {yr.baabOpenCount > 0 && yr.baabDoneCount > 0 && (
-                <span className="opacity-75">({yr.baabDoneCount} erl.)</span>
-              )}
-            </span>
-
-            {/* Status BAVO */}
-            {yr.hasBavoDir && (
-              <span
-                className={clsx(
-                  'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                  yr.bavoOpenCount > 0
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
-                    : yr.bavoDoneCount > 0
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
-                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
-                )}
-              >
-                <span>BAVO:</span>
-                {yr.bavoOpenCount > 0 ? (
-                  <strong>{yr.bavoOpenCount} offen</strong>
-                ) : yr.bavoDoneCount > 0 ? (
-                  <span>{yr.bavoDoneCount} erl.</span>
-                ) : (
-                  <span>0</span>
-                )}
-              </span>
-            )}
-
-            {/* Andere Ausgaben */}
-            {(yr.hasOtherDir || yr.otherCount > 0) && (
-              <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                Andere: {yr.otherCount}
-              </span>
-            )}
-
-            {/* Lose Rechnungen */}
-            {yr.looseCount > 0 && (
-              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
-                {yr.looseCount} Lose
-              </span>
-            )}
-
-            {/* Status Quittung + Datum + Belegzahl + Neue seit Quittung */}
-            <span
-              className={clsx(
-                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                yr.quittungStatus === 'done'
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
-                  : totalFiles === 0
-                    ? 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                    : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-              )}
-            >
-              {yr.quittungStatus === 'done' ? (
-                <CheckCircle2 className="h-3 w-3" />
-              ) : (
-                <Clock className="h-3 w-3" />
-              )}
-              <span>
-                {yr.quittungStatus === 'done' && yr.quittungCreatedAt
-                  ? `Quittung · ${new Date(yr.quittungCreatedAt).toLocaleDateString('de-DE')}${typeof yr.quittungBilledCount === 'number' ? ` (${yr.quittungBilledCount})` : ''}`
-                  : totalFiles === 0
-                    ? 'Quittung: leer'
-                    : 'Quittung: offen'}
-              </span>
-            </span>
-
-            {yr.quittungStatus === 'done' && yr.quittungOutputPath && window.ejsApi?.isElectron && (
-              <button
-                type="button"
-                onClick={() => void window.ejsApi?.openPath(yr.quittungOutputPath!)}
-                title={`Fertige Quittung öffnen (${yr.quittungOutputFile ?? ''})`}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
-              >
-                <ExternalLink className="h-2.5 w-2.5" />
-                <span>Öffnen</span>
-              </button>
-            )}
-
             {yr.newReceiptsSinceQuittung > 0 && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                 +{yr.newReceiptsSinceQuittung} neue Belege
@@ -583,7 +485,7 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             {yr.unscannedCount > 0 && (
               <button
                 type="button"
@@ -657,6 +559,109 @@ export function DashboardView({
               <span>Belege verwalten ({totalFiles})</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
+          </div>
+        </div>
+
+        {/* Zeile 2: Einheitliche Status-Zeile */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status BAAB */}
+          <span
+            className={clsx(
+              'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+              yr.baabOpenCount > 0
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                : yr.baabDoneCount > 0
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+            )}
+          >
+            <span>BAAB:</span>
+            {yr.baabOpenCount > 0 ? (
+              <strong>{yr.baabOpenCount} offen</strong>
+            ) : yr.baabDoneCount > 0 ? (
+              <span>{yr.baabDoneCount} erl.</span>
+            ) : (
+              <span>0</span>
+            )}
+            {yr.baabOpenCount > 0 && yr.baabDoneCount > 0 && (
+              <span className="opacity-75">({yr.baabDoneCount} erl.)</span>
+            )}
+          </span>
+
+          {/* Status BAVO */}
+          {yr.hasBavoDir && (
+            <span
+              className={clsx(
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                yr.bavoOpenCount > 0
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                  : yr.bavoDoneCount > 0
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+              )}
+            >
+              <span>BAVO:</span>
+              {yr.bavoOpenCount > 0 ? (
+                <strong>{yr.bavoOpenCount} offen</strong>
+              ) : yr.bavoDoneCount > 0 ? (
+                <span>{yr.bavoDoneCount} erl.</span>
+              ) : (
+                <span>0</span>
+              )}
+            </span>
+          )}
+
+          {/* Andere Ausgaben */}
+          {(yr.hasOtherDir || yr.otherCount > 0) && (
+            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Andere: {yr.otherCount}
+            </span>
+          )}
+
+          {/* Lose Rechnungen */}
+          {yr.looseCount > 0 && (
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+              {yr.looseCount} Lose
+            </span>
+          )}
+
+          {/* Status Quittung + Datum + Belegzahl + direkter Öffnen-Link */}
+          <div className="inline-flex items-center gap-1.5">
+            <span
+              className={clsx(
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                yr.quittungStatus === 'done'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                  : totalFiles === 0
+                    ? 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
+                    : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+              )}
+            >
+              {yr.quittungStatus === 'done' ? (
+                <CheckCircle2 className="h-3 w-3" />
+              ) : (
+                <Clock className="h-3 w-3" />
+              )}
+              <span>
+                {yr.quittungStatus === 'done' && yr.quittungCreatedAt
+                  ? `Quittung · ${new Date(yr.quittungCreatedAt).toLocaleDateString('de-DE')}${typeof yr.quittungBilledCount === 'number' ? ` (${yr.quittungBilledCount})` : ''}`
+                  : totalFiles === 0
+                    ? 'Quittung: leer'
+                    : 'Quittung: offen'}
+              </span>
+            </span>
+
+            {yr.quittungStatus === 'done' && yr.quittungOutputPath && window.ejsApi?.isElectron && (
+              <button
+                type="button"
+                onClick={() => void window.ejsApi?.openPath(yr.quittungOutputPath!)}
+                title={`Fertige Quittung öffnen (${yr.quittungOutputFile ?? ''})`}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+              >
+                <ExternalLink className="h-2.5 w-2.5" />
+                <span>Öffnen</span>
+              </button>
+            )}
           </div>
         </div>
 
