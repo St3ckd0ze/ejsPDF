@@ -34,7 +34,8 @@ ejsPDF/
 │       ├── excelExportService.ts # Nativer .xlsx-Export via exceljs
 │       ├── billingExportService.ts # Stempel-Merge, physisch aufrechte Rotation, Bon-A4-Platzierung & Output
 │       ├── billingHistoryService.ts # Verlauf fertiger Abrechnungen (`.abrechnungen_history.json`) & Voll-Undo
-│       ├── updaterService.ts # Windows Auto-Update (`electron-updater`) & GitHub Release-Prüfung
+│       ├── updaterService.ts # Windows Auto-Update (`electron-updater`) & macOS 1-Klick-Update (`curl`+`ditto`)
+│       ├── macUpdaterHelpers.ts # Pure Helfer für macOS Bundle-Ziel, ZIP-Asset-Suche & Swap-Skript
 │       ├── versionUtils.ts   # Semver-Vergleich ohne Electron-Abhängigkeit
 │       ├── mediaService.ts   # HEIC-zu-JPEG-Konvertierung & Medien-Cache
 │       └── __tests__/        # Unit-Tests für Workspace, Trash, Metadaten, KI, Excel, Export

@@ -987,7 +987,9 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Installierte Version: <strong>ejsPDF v{updateState.currentVersion}</strong> · Modus:{' '}
                 {updateState.canAutoUpdate
-                  ? 'Windows Setup (1-Klick-Auto-Update aktiv)'
+                  ? updateState.platform === 'darwin'
+                    ? 'macOS (1-Klick-Update via curl/ditto aktiv)'
+                    : 'Windows Setup (1-Klick-Auto-Update aktiv)'
                   : updateState.isPortable
                     ? 'Windows Portable (ohne Auto-Installer)'
                     : updateState.platform === 'darwin'
