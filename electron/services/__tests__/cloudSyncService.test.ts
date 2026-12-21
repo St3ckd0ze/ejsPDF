@@ -110,7 +110,7 @@ describe('cloudSyncService', () => {
 
     const syncRes = await syncCloudWorkspace(root);
     expect(syncRes.enumeratedDirs).toBeGreaterThanOrEqual(4);
-    expect(syncRes.materializedCount).toBeGreaterThanOrEqual(2);
+    expect(syncRes.materializedCount).toBe(0);
     expect(syncRes.failedMaterializeCount).toBe(0);
     expect(syncRes.status.lastSyncedAt).toBeTruthy();
   });

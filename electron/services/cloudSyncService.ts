@@ -293,6 +293,7 @@ export async function syncCloudWorkspace(rootDir: string): Promise<CloudSyncActi
   }
 
   const inspection = await inspectDirectoryTree(trimmedRoot);
+  const datalessSet = new Set(inspection.datalessFiles);
 
   const uniqueTargets: string[] = [];
   const seen = new Set<string>();
@@ -324,10 +325,12 @@ export async function syncCloudWorkspace(rootDir: string): Promise<CloudSyncActi
         cursor += 1;
         const target = uniqueTargets[index];
         const ok = await materializeFileSlice(target);
-        if (ok) {
-          materializedCount += 1;
-        } else {
-          failedMaterializeCount += 1;
+        if (datalessSet.has(target)) {
+          if (ok) {
+            materializedCount += 1;
+          } else {
+            failedMaterializeCount += 1;
+          }
         }
       }
     },

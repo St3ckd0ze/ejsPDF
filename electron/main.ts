@@ -1,4 +1,4 @@
-import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell } from 'electron';
 import { readFileSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -6,7 +6,13 @@ import type { SplashStyle } from './types';
 import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
 import { stopWorkspaceWatcher } from './services/cloudSyncService';
 import { isHeicFile, loadMediaFile } from './services/mediaService';
+import { getCachedStartFullscreen, getSettings } from './services/settingsStore';
 import { buildTransparentSplashHtml } from './services/splashHtml';
+import {
+  loadWindowStateFromFileSync,
+  resolveInitialWindowBounds,
+  saveWindowStateToFileSync,
+} from './services/windowStateHelpers';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -308,11 +314,32 @@ function setupApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createMainWindow(showImmediately = true): BrowserWindow {
+function getWindowStateFilePath(): string {
+  return path.join(app.getPath('userData'), 'ejspdf-window-state.json');
+}
+
+function createMainWindow(
+  showImmediately = true,
+  startFullscreen = false,
+): { win: BrowserWindow; applyWindowMode: () => void } {
   const appIcon = getAppIcon();
+  const primaryWorkArea = screen.getPrimaryDisplay().workArea;
+  const allWorkAreas = screen.getAllDisplays().map((d) => d.workArea);
+  const savedState = startFullscreen
+    ? undefined
+    : loadWindowStateFromFileSync(getWindowStateFilePath());
+  const initial = resolveInitialWindowBounds(
+    savedState,
+    primaryWorkArea,
+    allWorkAreas,
+    startFullscreen,
+  );
+
   const win = new BrowserWindow({
-    width: 1380,
-    height: 900,
+    x: initial.x,
+    y: initial.y,
+    width: initial.width,
+    height: initial.height,
     minWidth: 960,
     minHeight: 640,
     title: 'ejsPDF',
@@ -326,6 +353,53 @@ function createMainWindow(showImmediately = true): BrowserWindow {
       sandbox: false,
     },
   });
+
+  const persistWindowState = () => {
+    if (getCachedStartFullscreen() || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) {
+      return;
+    }
+    const isMaximized = win.isMaximized();
+    const bounds = isMaximized ? win.getNormalBounds() : win.getBounds();
+    saveWindowStateToFileSync(getWindowStateFilePath(), {
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
+      height: bounds.height,
+      isMaximized,
+    });
+  };
+
+  let saveTimer: NodeJS.Timeout | undefined;
+  const schedulePersistWindowState = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      persistWindowState();
+    }, 400);
+  };
+
+  win.on('resize', schedulePersistWindowState);
+  win.on('move', schedulePersistWindowState);
+  win.on('close', () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+    }
+    persistWindowState();
+  });
+
+  const applyWindowMode = () => {
+    if (win.isDestroyed()) return;
+    if (initial.shouldFullscreen) {
+      win.setFullScreen(true);
+    } else if (initial.shouldMaximize && process.platform !== 'darwin') {
+      win.maximize();
+    }
+  };
+
+  if (showImmediately) {
+    applyWindowMode();
+  }
 
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
@@ -369,7 +443,7 @@ function createMainWindow(showImmediately = true): BrowserWindow {
     void win.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
-  return win;
+  return { win, applyWindowMode };
 }
 
 function registerIpcHandlers(): void {
@@ -587,9 +661,12 @@ app.whenReady().then(async () => {
   registerAccountingIpcHandlers();
   initUpdaterService();
 
+  const initialSettings = await getSettings().catch(() => null);
+  const startFullscreen = Boolean(initialSettings?.behavior?.startFullscreen);
+
   const startedAt = Date.now();
   const splashWin = createSplashWindow('riot-split');
-  const mainWin = createMainWindow(false);
+  const { win: mainWin, applyWindowMode } = createMainWindow(false, startFullscreen);
 
   let revealed = false;
   let safetyTimer: NodeJS.Timeout | undefined;
@@ -608,6 +685,7 @@ app.whenReady().then(async () => {
       }
       if (!mainWin.isDestroyed()) {
         mainWin.show();
+        applyWindowMode();
         mainWin.focus();
       }
     };
@@ -638,7 +716,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow(true);
+      createMainWindow(true, getCachedStartFullscreen());
     } else if (!mainWin.isDestroyed() && revealed) {
       mainWin.show();
     }

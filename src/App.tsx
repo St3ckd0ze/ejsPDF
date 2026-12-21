@@ -92,6 +92,7 @@ const INITIAL_SETTINGS: AppSettings = {
   behavior: {
     stampOnQuittung: true,
     autoRenameDoneFiles: true,
+    startFullscreen: false,
   },
 };
 
@@ -120,6 +121,18 @@ const INITIAL_UPDATE_STATE: AppUpdateState = {
   canAutoUpdate: false,
   phase: 'idle',
 };
+
+function buildReceiptFingerprintMap(scan: WorkspaceScanResult): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const project of scan.projects) {
+    for (const year of project.years) {
+      for (const r of year.receipts) {
+        map.set(r.filePath, `${r.mtimeMs}:${r.sizeBytes}:${r.sha256}`);
+      }
+    }
+  }
+  return map;
+}
 
 export default function App() {
   const toast = useToast();
@@ -183,26 +196,37 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [settingsDirty]);
 
-  const refreshWorkspace = useCallback(async (customRootDir?: string) => {
-    scanningInFlightRef.current = true;
-    setIsScanning(true);
-    try {
-      const [scan, trash, registry, history] = await Promise.all([
-        scanAccountingWorkspace(customRootDir),
-        listAppTrash(),
-        getCostCenterRegistry(customRootDir),
-        listBillingHistory(),
-      ]);
-      setWorkspace(scan);
-      setTrashItems(trash);
-      setCostCenterEntries(registry);
-      setBillingHistory(history);
-      lastScanAtRef.current = Date.now();
-    } finally {
-      scanningInFlightRef.current = false;
-      setIsScanning(false);
-    }
-  }, []);
+  const scanAndStoreWorkspace = useCallback(
+    async (customRootDir?: string): Promise<WorkspaceScanResult> => {
+      scanningInFlightRef.current = true;
+      setIsScanning(true);
+      try {
+        const [scan, trash, registry, history] = await Promise.all([
+          scanAccountingWorkspace(customRootDir),
+          listAppTrash(),
+          getCostCenterRegistry(customRootDir),
+          listBillingHistory(),
+        ]);
+        setWorkspace(scan);
+        setTrashItems(trash);
+        setCostCenterEntries(registry);
+        setBillingHistory(history);
+        lastScanAtRef.current = Date.now();
+        return scan;
+      } finally {
+        scanningInFlightRef.current = false;
+        setIsScanning(false);
+      }
+    },
+    [],
+  );
+
+  const refreshWorkspace = useCallback(
+    async (customRootDir?: string): Promise<void> => {
+      await scanAndStoreWorkspace(customRootDir);
+    },
+    [scanAndStoreWorkspace],
+  );
 
   const refreshCloudSyncStatus = useCallback(async (customRootDir?: string) => {
     try {
@@ -415,17 +439,50 @@ export default function App() {
       return;
     }
 
+    const prevMap = buildReceiptFingerprintMap(workspace);
+    let downloadedCount = 0;
+
     if (cloudSyncStatus?.isNextcloudFolder && hasAccountingDesktopApi()) {
       setIsCloudSyncing(true);
       try {
         const res = await syncCloudWorkspace(settings.rootDir);
         setCloudSyncStatus(res.status);
-        await refreshWorkspace(settings.rootDir);
-        if (res.materializedCount > 0) {
-          toast.success(
-            `${res.materializedCount} Cloud-Datei(en) aktualisiert & Ordner neu eingelesen.`,
+        downloadedCount = res.materializedCount;
+        const nextScan = await scanAndStoreWorkspace(settings.rootDir);
+        const nextMap = buildReceiptFingerprintMap(nextScan);
+
+        let addedCount = 0;
+        let updatedCount = 0;
+        let removedCount = 0;
+        for (const [filePath, fp] of nextMap.entries()) {
+          const prevFp = prevMap.get(filePath);
+          if (prevFp === undefined) {
+            addedCount += 1;
+          } else if (prevFp !== fp) {
+            updatedCount += 1;
+          }
+        }
+        for (const filePath of prevMap.keys()) {
+          if (!nextMap.has(filePath)) {
+            removedCount += 1;
+          }
+        }
+
+        const totalReceipts = nextMap.size;
+        const parts: string[] = [];
+        if (addedCount > 0) parts.push(`+${addedCount} neue Datei(en)`);
+        if (updatedCount > 0) parts.push(`${updatedCount} geändert`);
+        if (removedCount > 0) parts.push(`${removedCount} entfernt`);
+        if (downloadedCount > 0) parts.push(`${downloadedCount} aus Cloud geladen`);
+
+        if (parts.length > 0) {
+          toast.success(`Ordner aktualisiert: ${parts.join(', ')} (${totalReceipts} Belege gesamt).`);
+        } else {
+          toast.info(
+            `Ordner neu eingelesen – alles aktuell, keine neuen Dateien (${totalReceipts} Belege geprüft).`,
           );
         }
+
         if (res.status.conflictFiles.length > 0) {
           toast.warning(
             `${res.status.conflictFiles.length} Konfliktdatei(en) im Nextcloud-Ordner erkannt.`,
@@ -445,11 +502,48 @@ export default function App() {
       return;
     }
 
-    await Promise.all([
-      refreshWorkspace(settings.rootDir),
+    const [nextScan] = await Promise.all([
+      scanAndStoreWorkspace(settings.rootDir),
       refreshCloudSyncStatus(settings.rootDir),
     ]);
-  }, [cloudSyncStatus?.isNextcloudFolder, refreshCloudSyncStatus, refreshWorkspace, settings.rootDir, toast]);
+    const nextMap = buildReceiptFingerprintMap(nextScan);
+    let addedCount = 0;
+    let updatedCount = 0;
+    let removedCount = 0;
+    for (const [filePath, fp] of nextMap.entries()) {
+      const prevFp = prevMap.get(filePath);
+      if (prevFp === undefined) {
+        addedCount += 1;
+      } else if (prevFp !== fp) {
+        updatedCount += 1;
+      }
+    }
+    for (const filePath of prevMap.keys()) {
+      if (!nextMap.has(filePath)) {
+        removedCount += 1;
+      }
+    }
+    const totalReceipts = nextMap.size;
+    const parts: string[] = [];
+    if (addedCount > 0) parts.push(`+${addedCount} neue Datei(en)`);
+    if (updatedCount > 0) parts.push(`${updatedCount} geändert`);
+    if (removedCount > 0) parts.push(`${removedCount} entfernt`);
+    if (parts.length > 0) {
+      toast.success(`Ordner aktualisiert: ${parts.join(', ')} (${totalReceipts} Belege gesamt).`);
+    } else {
+      toast.info(
+        `Ordner neu eingelesen – alles aktuell, keine neuen Dateien (${totalReceipts} Belege geprüft).`,
+      );
+    }
+  }, [
+    cloudSyncStatus?.isNextcloudFolder,
+    refreshCloudSyncStatus,
+    refreshWorkspace,
+    scanAndStoreWorkspace,
+    settings.rootDir,
+    toast,
+    workspace,
+  ]);
 
   const handleLaunchNextcloud = useCallback(async () => {
     const res = await launchNextcloudApp();
@@ -629,8 +723,6 @@ export default function App() {
               workspace={workspace}
               isScanning={isScanning}
               cloudSyncStatus={cloudSyncStatus}
-              isCloudSyncing={isCloudSyncing}
-              onActiveSync={() => void handleActiveSyncAndRefresh()}
               onLaunchNextcloud={() => void handleLaunchNextcloud()}
               billingHistory={billingHistory}
               onUndoBilling={handleUndoBilling}

@@ -73,6 +73,7 @@ interface SettingsDraft {
   model: string;
   stampOnQuittung: boolean;
   autoRenameDoneFiles: boolean;
+  startFullscreen: boolean;
 }
 
 function readSettingsDraft(): Partial<SettingsDraft> | null {
@@ -155,6 +156,9 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const [autoRenameDoneFiles, setAutoRenameDoneFiles] = useState(
     () => initialDraft?.autoRenameDoneFiles ?? settings.behavior.autoRenameDoneFiles,
   );
+  const [startFullscreen, setStartFullscreen] = useState(
+    () => initialDraft?.startFullscreen ?? settings.behavior.startFullscreen ?? false,
+  );
 
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -182,6 +186,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setApiKeyInput('');
     setStampOnQuittung(settings.behavior.stampOnQuittung);
     setAutoRenameDoneFiles(settings.behavior.autoRenameDoneFiles);
+    setStartFullscreen(settings.behavior.startFullscreen ?? false);
     setSaveFeedback(null);
     setErrorFeedback(null);
   }, [settings]);
@@ -211,6 +216,9 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setAutoRenameDoneFiles((cur) =>
       cur === prev.behavior.autoRenameDoneFiles ? settings.behavior.autoRenameDoneFiles : cur,
     );
+    const prevFull = prev.behavior.startFullscreen ?? false;
+    const nextFull = settings.behavior.startFullscreen ?? false;
+    setStartFullscreen((cur) => (cur === prevFull ? nextFull : cur));
 
     prevSettingsRef.current = settings;
   }, [settings]);
@@ -230,7 +238,8 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       model !== settings.ai.model ||
       apiKeyInput.trim().length > 0 ||
       stampOnQuittung !== settings.behavior.stampOnQuittung ||
-      autoRenameDoneFiles !== settings.behavior.autoRenameDoneFiles,
+      autoRenameDoneFiles !== settings.behavior.autoRenameDoneFiles ||
+      startFullscreen !== (settings.behavior.startFullscreen ?? false),
     [
       address,
       apiKeyInput,
@@ -247,6 +256,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       rootDir,
       settings,
       stampOnQuittung,
+      startFullscreen,
     ],
   );
 
@@ -273,6 +283,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         model,
         stampOnQuittung,
         autoRenameDoneFiles,
+        startFullscreen,
       });
     } else {
       clearSettingsDraft();
@@ -292,6 +303,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
+    startFullscreen,
     toast,
   ]);
 
@@ -327,6 +339,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
           stampOnQuittung,
           autoRenameDoneFiles,
           splashStyle: 'riot-split',
+          startFullscreen,
         },
       });
       clearSettingsDraft();
@@ -362,6 +375,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
+    startFullscreen,
     toast,
   ]);
 
@@ -970,6 +984,25 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
                 Abgerechnete Belege erhalten beim Export das Präfix{' '}
                 <code>erledigt_&lt;Datum&gt;_&lt;Originalname&gt;</code> (die PDF-Inhalte bleiben
                 unberührt).
+              </p>
+            </div>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+            <input
+              type="checkbox"
+              checked={startFullscreen}
+              onChange={(e) => setStartFullscreen(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Immer im Vollbild starten
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Öffnet ejsPDF beim Start direkt im Vollbildmodus und merkt sich keine manuelle
+                Fenstergröße. Ist diese Option aus, startet das Fenster standardmäßig
+                bildschirmfüllend (ohne Vollbild) und merkt sich beim Schließen deine letzte Größe.
               </p>
             </div>
           </label>

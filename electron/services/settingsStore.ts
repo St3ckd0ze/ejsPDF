@@ -30,7 +30,14 @@ interface StoredSettingsFile {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
     splashStyle?: SplashStyle;
+    startFullscreen?: boolean;
   };
+}
+
+let cachedStartFullscreen = false;
+
+export function getCachedStartFullscreen(): boolean {
+  return cachedStartFullscreen;
 }
 
 function getSettingsFilePath(): string {
@@ -67,6 +74,7 @@ function defaultStoredSettings(): StoredSettingsFile {
       stampOnQuittung: true,
       autoRenameDoneFiles: true,
       splashStyle: 'riot-split',
+      startFullscreen: false,
     },
   };
 }
@@ -142,6 +150,7 @@ async function readStoredSettings(): Promise<StoredSettingsFile> {
         ...(parsed.behavior ?? {}),
         splashStyle:
           parsed.behavior?.splashStyle === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split',
+        startFullscreen: Boolean(parsed.behavior?.startFullscreen),
       },
     };
   } catch {
@@ -188,6 +197,7 @@ async function toPublicSettings(stored: StoredSettingsFile): Promise<AppSettings
 
 export async function getSettings(): Promise<AppSettings> {
   const stored = await readStoredSettings();
+  cachedStartFullscreen = Boolean(stored.behavior.startFullscreen);
   return toPublicSettings(stored);
 }
 
@@ -241,9 +251,12 @@ export async function updateSettings(payload: AppSettingsUpdatePayload): Promise
         payload.behavior?.splashStyle === 'riot-split'
           ? payload.behavior.splashStyle
           : current.behavior.splashStyle ?? 'riot-split',
+      startFullscreen:
+        payload.behavior?.startFullscreen ?? Boolean(current.behavior.startFullscreen),
     },
   };
 
+  cachedStartFullscreen = Boolean(next.behavior.startFullscreen);
   await writeStoredSettings(next);
   return toPublicSettings(next);
 }

@@ -52,7 +52,7 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     position: relative;
     display: flex;
     align-items: center;
-    width: 520px;
+    width: 530px;
     height: 170px;
     padding: 26px 46px 26px 26px;
     overflow: visible;
@@ -148,7 +148,7 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     flex-direction: column;
     justify-content: center;
     margin-left: 30px;
-    width: 300px;
+    width: 310px;
     padding-right: 4px;
   }
   .wordmark-row {
@@ -181,9 +181,9 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
   }
   .sub {
     margin-top: 8px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.28em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: rgba(186, 230, 253, 0.78);
     white-space: nowrap;
@@ -191,7 +191,7 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
   .accent-track {
     position: relative;
     margin-top: 14px;
-    width: 280px;
+    width: 290px;
     height: 3.5px;
     border-radius: 999px;
     background: rgba(148, 163, 184, 0.22);
@@ -206,10 +206,10 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     box-shadow: 0 0 16px rgba(56, 189, 248, 0.78);
   }
 
-  /* Exakte Zentrierung: pill-Mitte = 260px, emblem-anchor Ruhe-Mitte = 26 + 59 = 85px -> Versatz = 175px */
+  /* Exakte Zentrierung: pill-Mitte = 265px, emblem-anchor Ruhe-Mitte = 26 + 59 = 85px -> Versatz = 180px */
   @keyframes emblemGlide {
-    0% { transform: translateX(175px); }
-    42% { transform: translateX(175px); }
+    0% { transform: translateX(180px); }
+    42% { transform: translateX(180px); }
     100% { transform: translateX(0); }
   }
   @keyframes emblemImpact {
@@ -282,7 +282,7 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
           <div class="brand">ejs<span>PDF</span></div>
           <div class="ver">v${safeVersion}</div>
         </div>
-        <div class="sub">Evangelische Jugend</div>
+        <div class="sub">Evangelische Jugend Schlebusch</div>
         <div class="accent-track">
           <div class="accent-bar"></div>
         </div>

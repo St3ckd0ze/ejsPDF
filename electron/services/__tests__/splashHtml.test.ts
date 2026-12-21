@@ -11,7 +11,7 @@ describe('splashHtml', () => {
     expect(html).toContain('background: transparent !important');
     expect(html).toContain('is-exiting');
     expect(html).toContain('prefers-reduced-motion: no-preference');
-    expect(html).toContain('Evangelische Jugend');
+    expect(html).toContain('Evangelische Jugend Schlebusch');
     expect(html).toContain('v0.2.7');
     expect(html).toContain('emblem-anchor');
     expect(html).toContain('aura-glow');
