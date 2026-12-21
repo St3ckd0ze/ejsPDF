@@ -19,6 +19,7 @@ import {
 import clsx from 'clsx';
 import type {
   CoverBox,
+  ExtraStamp,
   PageScaleMode,
   ScannedReceiptItem,
   StampPosition,
@@ -37,6 +38,8 @@ interface ReceiptCanvasPreviewProps {
   onStampPositionChange: (pos: StampPosition) => void;
   stampEnabled: boolean;
   onStampEnabledChange: (enabled: boolean) => void;
+  extraStamps: ExtraStamp[];
+  onExtraStampsChange: (stamps: ExtraStamp[]) => void;
   coverBoxes: CoverBox[];
   onCoverBoxesChange: (boxes: CoverBox[]) => void;
   pageScaleMode: PageScaleMode;
@@ -67,6 +70,8 @@ export function ReceiptCanvasPreview({
   onStampPositionChange,
   stampEnabled,
   onStampEnabledChange,
+  extraStamps,
+  onExtraStampsChange,
   coverBoxes,
   onCoverBoxesChange,
   pageScaleMode,
@@ -91,6 +96,7 @@ export function ReceiptCanvasPreview({
   const [toolMode, setToolMode] = useState<'none' | 'draw-cover' | 'pipette'>('none');
   const [activeCoverColor, setActiveCoverColor] = useState<string>('#ffffff');
   const [selectedCoverId, setSelectedCoverId] = useState<string | null>(null);
+  const [selectedStampId, setSelectedStampId] = useState<'primary' | string | null>('primary');
   const [draftCoverBox, setDraftCoverBox] = useState<{
     xPercent: number;
     yPercent: number;
@@ -101,17 +107,23 @@ export function ReceiptCanvasPreview({
   const pageContainerRef = useRef<HTMLDivElement>(null);
   const pageImageRef = useRef<HTMLImageElement>(null);
   const stampBoxRef = useRef<HTMLDivElement>(null);
+  const extraStampRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const dragStateRef = useRef<{
+    target: 'primary' | string;
     startX: number;
     startY: number;
     origXPercent: number;
     origYPercent: number;
+    origScale: number;
   } | null>(null);
   const resizeStateRef = useRef<{
+    target: 'primary' | string;
     startX: number;
     startY: number;
     origScale: number;
     origWidthPx: number;
+    origXPercent: number;
+    origYPercent: number;
   } | null>(null);
   const drawCoverRef = useRef<{
     startXPercent: number;
@@ -149,6 +161,7 @@ export function ReceiptCanvasPreview({
     setError(null);
     setToolMode('none');
     setSelectedCoverId(null);
+    setSelectedStampId('primary');
     setDraftCoverBox(null);
   }, [receipt.filePath, receipt.mtimeMs, receipt.sha256]);
 
@@ -306,66 +319,116 @@ export function ReceiptCanvasPreview({
     });
   };
 
-  const handleStampPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const getStampBoxEl = (target: 'primary' | string): HTMLDivElement | null => {
+    if (target === 'primary') return stampBoxRef.current;
+    return extraStampRefs.current.get(target) ?? null;
+  };
+
+  const updateStampTarget = (
+    target: 'primary' | string,
+    patch: { xPercent: number; yPercent: number; scale: number },
+  ) => {
+    if (target === 'primary') {
+      onStampPositionChange(patch);
+      return;
+    }
+    onExtraStampsChange(
+      extraStamps.map((s) =>
+        s.id === target
+          ? {
+              ...s,
+              xPercent: patch.xPercent,
+              yPercent: patch.yPercent,
+              scale: patch.scale,
+            }
+          : s,
+      ),
+    );
+  };
+
+  const handleStampPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    target: 'primary' | string,
+    pos: { xPercent: number; yPercent: number; scale?: number },
+  ) => {
     e.preventDefault();
     e.stopPropagation();
+    setSelectedCoverId(null);
+    setSelectedStampId(target);
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
+      target,
       startX: e.clientX,
       startY: e.clientY,
-      origXPercent: stampPosition.xPercent,
-      origYPercent: stampPosition.yPercent,
+      origXPercent: pos.xPercent,
+      origYPercent: pos.yPercent,
+      origScale: clampStampScale(pos.scale),
     };
   };
 
   const handleStampPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current || !pageContainerRef.current || !stampBoxRef.current) return;
+    if (!dragStateRef.current || !pageContainerRef.current) return;
+    const { target, startX, startY, origXPercent, origYPercent, origScale } = dragStateRef.current;
+    const stampEl = getStampBoxEl(target);
+    if (!stampEl) return;
     const containerRect = pageContainerRef.current.getBoundingClientRect();
-    const stampRect = stampBoxRef.current.getBoundingClientRect();
+    const stampRect = stampEl.getBoundingClientRect();
     if (containerRect.width <= 0 || containerRect.height <= 0) return;
 
-    const deltaXPercent = ((e.clientX - dragStateRef.current.startX) / containerRect.width) * 100;
-    const deltaYPercent = ((e.clientY - dragStateRef.current.startY) / containerRect.height) * 100;
+    const deltaXPercent = ((e.clientX - startX) / containerRect.width) * 100;
+    const deltaYPercent = ((e.clientY - startY) / containerRect.height) * 100;
 
     const maxX = Math.max(0, 100 - (stampRect.width / containerRect.width) * 100);
     const maxY = Math.max(0, 100 - (stampRect.height / containerRect.height) * 100);
 
-    const nextX = Math.min(maxX, Math.max(0, dragStateRef.current.origXPercent + deltaXPercent));
-    const nextY = Math.min(maxY, Math.max(0, dragStateRef.current.origYPercent + deltaYPercent));
+    const nextX = Math.min(maxX, Math.max(0, origXPercent + deltaXPercent));
+    const nextY = Math.min(maxY, Math.max(0, origYPercent + deltaYPercent));
 
-    const stampScale = clampStampScale(stampPosition.scale);
-
-    onStampPositionChange({
+    updateStampTarget(target, {
       xPercent: Math.round(nextX * 10) / 10,
       yPercent: Math.round(nextY * 10) / 10,
-      scale: stampScale,
+      scale: origScale,
     });
   };
 
   const handleStampPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragStateRef.current) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
       dragStateRef.current = null;
     }
   };
 
-  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleResizePointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    target: 'primary' | string,
+    pos: { xPercent: number; yPercent: number; scale?: number },
+  ) => {
     e.preventDefault();
     e.stopPropagation();
-    const boxRect = stampBoxRef.current?.getBoundingClientRect();
+    setSelectedCoverId(null);
+    setSelectedStampId(target);
+    const boxRect = getStampBoxEl(target)?.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
     resizeStateRef.current = {
+      target,
       startX: e.clientX,
       startY: e.clientY,
-      origScale: clampStampScale(stampPosition.scale),
+      origScale: clampStampScale(pos.scale),
       origWidthPx: boxRect?.width ?? 118,
+      origXPercent: pos.xPercent,
+      origYPercent: pos.yPercent,
     };
   };
 
   const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!resizeStateRef.current || !pageContainerRef.current) return;
     e.stopPropagation();
-    const { startX, startY, origScale, origWidthPx } = resizeStateRef.current;
+    const { target, startX, startY, origScale, origWidthPx, origXPercent, origYPercent } =
+      resizeStateRef.current;
     const deltaX = e.clientX - startX;
     const deltaY = e.clientY - startY;
     const dominantDelta = Math.abs(deltaX) >= Math.abs(deltaY * 1.8) ? deltaX : deltaY * 2.2;
@@ -375,7 +438,7 @@ export function ReceiptCanvasPreview({
     const containerRect = pageContainerRef.current.getBoundingClientRect();
     const scaleFactor = nextScale / origScale;
     const predictedW = origWidthPx * scaleFactor;
-    const predictedH = (stampBoxRef.current?.getBoundingClientRect().height ?? 44) * scaleFactor;
+    const predictedH = (getStampBoxEl(target)?.getBoundingClientRect().height ?? 44) * scaleFactor;
     const maxX =
       containerRect.width > 0
         ? Math.max(0, 100 - (predictedW / containerRect.width) * 100)
@@ -385,9 +448,9 @@ export function ReceiptCanvasPreview({
         ? Math.max(0, 100 - (predictedH / containerRect.height) * 100)
         : 92;
 
-    onStampPositionChange({
-      xPercent: Math.round(Math.min(maxX, Math.max(0, stampPosition.xPercent)) * 10) / 10,
-      yPercent: Math.round(Math.min(maxY, Math.max(0, stampPosition.yPercent)) * 10) / 10,
+    updateStampTarget(target, {
+      xPercent: Math.round(Math.min(maxX, Math.max(0, origXPercent)) * 10) / 10,
+      yPercent: Math.round(Math.min(maxY, Math.max(0, origYPercent)) * 10) / 10,
       scale: nextScale,
     });
   };
@@ -395,18 +458,60 @@ export function ReceiptCanvasPreview({
   const handleResizePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (resizeStateRef.current) {
       e.stopPropagation();
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
       resizeStateRef.current = null;
     }
   };
 
-  const adjustStampScale = (nextScaleRaw: number) => {
+  const adjustActiveStampScale = (
+    target: 'primary' | string,
+    pos: { xPercent: number; yPercent: number },
+    nextScaleRaw: number,
+  ) => {
     const nextScale = clampStampScale(nextScaleRaw);
-    onStampPositionChange({
-      xPercent: stampPosition.xPercent,
-      yPercent: stampPosition.yPercent,
+    updateStampTarget(target, {
+      xPercent: pos.xPercent,
+      yPercent: pos.yPercent,
       scale: nextScale,
     });
+  };
+
+  const handleAddStampOnCurrentPage = () => {
+    if (pageNumber === 1 && !stampEnabled) {
+      onStampEnabledChange(true);
+      setSelectedStampId('primary');
+      return;
+    }
+    const pageExtras = extraStamps.filter((s) => s.page === pageNumber);
+    const existingCount = (pageNumber === 1 && stampEnabled ? 1 : 0) + pageExtras.length;
+    const defaultPos =
+      existingCount === 0
+        ? { xPercent: DEFAULT_STAMP_POS.xPercent, yPercent: DEFAULT_STAMP_POS.yPercent }
+        : {
+            xPercent: DEFAULT_STAMP_POS.xPercent,
+            yPercent: Math.min(82, DEFAULT_STAMP_POS.yPercent + existingCount * 16),
+          };
+    const created: ExtraStamp = {
+      id: `st_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+      page: pageNumber,
+      xPercent: defaultPos.xPercent,
+      yPercent: defaultPos.yPercent,
+      scale: clampStampScale(stampPosition.scale),
+    };
+    onExtraStampsChange([...extraStamps, created]);
+    setSelectedCoverId(null);
+    setSelectedStampId(created.id);
+  };
+
+  const handleDeleteExtraStamp = (id: string) => {
+    onExtraStampsChange(extraStamps.filter((s) => s.id !== id));
+    if (selectedStampId === id) {
+      setSelectedStampId(pageNumber === 1 && stampEnabled ? 'primary' : null);
+    }
   };
 
   const applyColorChange = (nextColor: string) => {
@@ -514,6 +619,7 @@ export function ReceiptCanvasPreview({
     }
 
     setSelectedCoverId(null);
+    setSelectedStampId(null);
   };
 
   const handlePagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -653,16 +759,56 @@ export function ReceiptCanvasPreview({
   };
 
   const pageCoverBoxes = coverBoxes.filter((b) => b.page === pageNumber);
+  const pageExtraStamps = extraStamps.filter((s) => s.page === pageNumber);
+  const totalStampsOnPage = (pageNumber === 1 && stampEnabled ? 1 : 0) + pageExtraStamps.length;
+
+  const activeExtraMatch = pageExtraStamps.find((s) => s.id === selectedStampId) ?? null;
+  const activeStamp:
+    | { target: 'primary'; pos: StampPosition }
+    | { target: string; pos: StampPosition }
+    | null =
+    selectedStampId === 'primary' && pageNumber === 1 && stampEnabled
+      ? { target: 'primary', pos: stampPosition }
+      : activeExtraMatch
+        ? {
+            target: activeExtraMatch.id,
+            pos: {
+              xPercent: activeExtraMatch.xPercent,
+              yPercent: activeExtraMatch.yPercent,
+              scale: activeExtraMatch.scale,
+            },
+          }
+        : pageNumber === 1 && stampEnabled
+          ? { target: 'primary', pos: stampPosition }
+          : pageExtraStamps.length > 0
+            ? {
+                target: pageExtraStamps[0].id,
+                pos: {
+                  xPercent: pageExtraStamps[0].xPercent,
+                  yPercent: pageExtraStamps[0].yPercent,
+                  scale: pageExtraStamps[0].scale,
+                },
+              }
+            : null;
 
   // Realistische Breite bei Zoom > 100 % ohne Flexbox-Schrumpfung
   const baseWidthPx = 560;
   const pageWidthPx = Math.round(baseWidthPx * zoom);
-  const stampScale = clampStampScale(stampPosition.scale);
   const pxPerPt = pageWidthPx / 595.28;
-  const stampBoxWidthPx = Math.max(56, Math.round(118 * stampScale * pxPerPt));
-  const stampBoxMinHeightPx = Math.max(20, Math.round((signatureDataUrl ? 44 : 24) * stampScale * pxPerPt));
-  const stampFontSizePx = Math.max(7, Number((9.5 * stampScale * pxPerPt).toFixed(1)));
-  const stampSigMaxHeightPx = Math.max(10, Math.round(25 * stampScale * pxPerPt));
+  const activeStampScale = activeStamp ? clampStampScale(activeStamp.pos.scale) : 1;
+
+  const getStampMetrics = (rawScale: number | undefined) => {
+    const s = clampStampScale(rawScale);
+    return {
+      scale: s,
+      widthPx: Math.max(56, Math.round(118 * s * pxPerPt)),
+      minHeightPx: Math.max(20, Math.round((signatureDataUrl ? 44 : 24) * s * pxPerPt)),
+      fontSizePx: Math.max(7, Number((9.5 * s * pxPerPt).toFixed(1))),
+      sigMaxHeightPx: Math.max(10, Math.round(25 * s * pxPerPt)),
+      padY: Math.max(3, Math.round(5 * s * pxPerPt)),
+      padX: Math.max(4, Math.round(7 * s * pxPerPt)),
+    };
+  };
   const isNarrowImageReceipt =
     receipt.fileType !== 'pdf' &&
     naturalSize !== null &&
@@ -830,62 +976,92 @@ export function ReceiptCanvasPreview({
             </button>
           </div>
 
-          {showStamp && pageNumber === 1 && (
-            stampEnabled ? (
-              <>
-                <div
-                  className="flex items-center rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
-                  title="Stempelgröße anpassen (oder direkt an der unteren rechten Ecke des Stempels ziehen)"
-                >
-                  <button
-                    type="button"
-                    onClick={() => adjustStampScale(stampScale - 0.15)}
-                    disabled={stampScale <= MIN_STAMP_SCALE}
-                    title="Stempel verkleinern"
-                    className="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => adjustStampScale(1)}
-                    title="Stempelgröße auf 100 % zurücksetzen"
-                    className="border-x border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
-                  >
-                    Stempel {Math.round(stampScale * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => adjustStampScale(stampScale + 0.15)}
-                    disabled={stampScale >= MAX_STAMP_SCALE}
-                    title="Stempel vergrößern"
-                    className="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
-                  >
-                    +
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onStampPositionChange({ ...DEFAULT_STAMP_POS, scale: stampScale })}
-                  title="Stempel zurück nach oben rechts"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <Stamp className="h-3 w-3" />
-                  <span>Oben rechts</span>
-                </button>
-              </>
-            ) : (
+          {showStamp && (
+            <>
               <button
                 type="button"
-                onClick={() => onStampEnabledChange(true)}
-                title="Kostenstellen-Stempel wieder auf Seite 1 einblenden"
+                onClick={handleAddStampOnCurrentPage}
+                title={
+                  pageNumber === 1 && !stampEnabled
+                    ? 'Kostenstellen-Stempel auf Seite 1 einblenden'
+                    : `Weiteren Stempel auf Seite ${pageNumber} hinzufügen (z. B. bei mehreren Quittungen in einem PDF)`
+                }
                 className="inline-flex items-center gap-1 rounded-lg border border-brand-300 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-200"
               >
+                <Plus className="h-3 w-3" />
                 <Stamp className="h-3 w-3" />
-                <span>Stempel hinzufügen</span>
+                <span>
+                  {pageNumber === 1 && !stampEnabled && pageExtraStamps.length === 0
+                    ? 'Stempel hinzufügen'
+                    : 'Stempel'}
+                </span>
               </button>
-            )
+
+              {activeStamp && (
+                <>
+                  <div
+                    className="flex items-center rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+                    title="Größe des ausgewählten Stempels anpassen (oder direkt an der unteren rechten Ecke ziehen)"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adjustActiveStampScale(
+                          activeStamp.target,
+                          activeStamp.pos,
+                          activeStampScale - 0.15,
+                        )
+                      }
+                      disabled={activeStampScale <= MIN_STAMP_SCALE}
+                      title="Stempel verkleinern"
+                      className="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adjustActiveStampScale(activeStamp.target, activeStamp.pos, 1)
+                      }
+                      title="Stempelgröße auf 100 % zurücksetzen"
+                      className="border-x border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      Stempel {Math.round(activeStampScale * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adjustActiveStampScale(
+                          activeStamp.target,
+                          activeStamp.pos,
+                          activeStampScale + 0.15,
+                        )
+                      }
+                      disabled={activeStampScale >= MAX_STAMP_SCALE}
+                      title="Stempel vergrößern"
+                      className="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateStampTarget(activeStamp.target, {
+                        ...DEFAULT_STAMP_POS,
+                        scale: activeStampScale,
+                      })
+                    }
+                    title="Ausgewählten Stempel nach oben rechts setzen"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <Stamp className="h-3 w-3" />
+                    <span>Oben rechts</span>
+                  </button>
+                </>
+              )}
+            </>
           )}
 
           <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
@@ -1040,78 +1216,193 @@ export function ReceiptCanvasPreview({
               />
             )}
 
-            {/* Kompakter weißer Stempelkasten NUR auf Seite 1 */}
-            {showStamp && stampEnabled && pageNumber === 1 && (
-              <div
-                ref={stampBoxRef}
-                onPointerDown={handleStampPointerDown}
-                onPointerMove={handleStampPointerMove}
-                onPointerUp={handleStampPointerUp}
-                style={{
-                  left: `${stampPosition.xPercent}%`,
-                  top: `${stampPosition.yPercent}%`,
-                  width: `${stampBoxWidthPx}px`,
-                  minHeight: `${stampBoxMinHeightPx}px`,
-                  padding: `${Math.max(3, Math.round(5 * stampScale * pxPerPt))}px ${Math.max(4, Math.round(7 * stampScale * pxPerPt))}px`,
-                }}
-                title="Stempel mit der Maus frei auf Seite 1 verschieben · × entfernt ihn für diesen Beleg"
-                className="group absolute z-10 flex cursor-grab flex-col items-center justify-center rounded border border-slate-500 bg-white text-center text-slate-900 shadow-md active:cursor-grabbing"
-              >
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onStampEnabledChange(false);
-                  }}
-                  title="Stempel für diesen Beleg löschen"
-                  aria-label="Stempel löschen"
-                  className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white opacity-0 shadow transition-opacity hover:bg-rose-700 group-hover:opacity-100"
-                >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-
-                <span
-                  style={{ fontSize: `${stampFontSizePx}px` }}
-                  className="max-w-full truncate font-bold leading-tight tracking-tight text-slate-900"
-                >
-                  {costCenter || 'Kostenstelle'}
-                </span>
-                {signatureDataUrl ? (
-                  <img
-                    src={signatureDataUrl}
-                    alt="Unterschrift"
-                    draggable={false}
-                    style={{ maxHeight: `${stampSigMaxHeightPx}px` }}
-                    className="mt-0.5 max-w-full object-contain"
-                  />
-                ) : (
-                  <span
-                    style={{ fontSize: `${Math.max(6, Math.round(stampFontSizePx * 0.78))}px` }}
-                    className="mt-0.5 italic text-slate-500"
+            {/* Standard-Stempelkasten auf Seite 1 */}
+            {showStamp &&
+              stampEnabled &&
+              pageNumber === 1 &&
+              (() => {
+                const m = getStampMetrics(stampPosition.scale);
+                const isSelected = activeStamp?.target === 'primary';
+                return (
+                  <div
+                    ref={stampBoxRef}
+                    onPointerDown={(e) => handleStampPointerDown(e, 'primary', stampPosition)}
+                    onPointerMove={handleStampPointerMove}
+                    onPointerUp={handleStampPointerUp}
+                    style={{
+                      left: `${stampPosition.xPercent}%`,
+                      top: `${stampPosition.yPercent}%`,
+                      width: `${m.widthPx}px`,
+                      minHeight: `${m.minHeightPx}px`,
+                      padding: `${m.padY}px ${m.padX}px`,
+                    }}
+                    title="Stempel mit der Maus frei auf Seite 1 verschieben · × entfernt ihn für diesen Beleg"
+                    className={clsx(
+                      'group absolute z-10 flex cursor-grab flex-col items-center justify-center rounded border border-slate-500 bg-white text-center text-slate-900 shadow-md active:cursor-grabbing',
+                      isSelected && totalStampsOnPage > 1 && 'ring-2 ring-brand-500 ring-offset-1',
+                    )}
                   >
-                    Unterschrift
-                  </span>
-                )}
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStampEnabledChange(false);
+                        if (selectedStampId === 'primary') {
+                          setSelectedStampId(pageExtraStamps[0]?.id ?? null);
+                        }
+                      }}
+                      title="Stempel für diesen Beleg löschen"
+                      aria-label="Stempel löschen"
+                      className={clsx(
+                        'absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white shadow transition-opacity hover:bg-rose-700',
+                        isSelected && totalStampsOnPage > 1
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-100',
+                      )}
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
 
-                {/* Ecke zum Vergrößern/Verkleinern */}
-                <div
-                  onPointerDown={handleResizePointerDown}
-                  onPointerMove={handleResizePointerMove}
-                  onPointerUp={handleResizePointerUp}
-                  title="Stempelgröße per Ziehen ändern"
-                  aria-label="Stempelgröße ändern"
-                  className="absolute -bottom-1.5 -right-1.5 flex h-4 w-4 cursor-nwse-resize items-center justify-center rounded-full border border-brand-600 bg-white text-brand-700 shadow transition-transform hover:scale-110 group-hover:opacity-100"
-                >
-                  <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden="true">
-                    <path d="M2 8 L8 2 M5 8 L8 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                  </svg>
-                </div>
-              </div>
-            )}
+                    <span
+                      style={{ fontSize: `${m.fontSizePx}px` }}
+                      className="max-w-full truncate font-bold leading-tight tracking-tight text-slate-900"
+                    >
+                      {costCenter || 'Kostenstelle'}
+                    </span>
+                    {signatureDataUrl ? (
+                      <img
+                        src={signatureDataUrl}
+                        alt="Unterschrift"
+                        draggable={false}
+                        style={{ maxHeight: `${m.sigMaxHeightPx}px` }}
+                        className="mt-0.5 max-w-full object-contain"
+                      />
+                    ) : (
+                      <span
+                        style={{ fontSize: `${Math.max(6, Math.round(m.fontSizePx * 0.78))}px` }}
+                        className="mt-0.5 italic text-slate-500"
+                      >
+                        Unterschrift
+                      </span>
+                    )}
+
+                    {/* Ecke zum Vergrößern/Verkleinern */}
+                    <div
+                      onPointerDown={(e) => handleResizePointerDown(e, 'primary', stampPosition)}
+                      onPointerMove={handleResizePointerMove}
+                      onPointerUp={handleResizePointerUp}
+                      title="Stempelgröße per Ziehen ändern"
+                      aria-label="Stempelgröße ändern"
+                      className="absolute -bottom-1.5 -right-1.5 flex h-4 w-4 cursor-nwse-resize items-center justify-center rounded-full border border-brand-600 bg-white text-brand-700 shadow transition-transform hover:scale-110 group-hover:opacity-100"
+                    >
+                      <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden="true">
+                        <path
+                          d="M2 8 L8 2 M5 8 L8 5"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* Zusätzliche optionale Stempel auf beliebiger Seite */}
+            {showStamp &&
+              pageExtraStamps.map((extra) => {
+                const m = getStampMetrics(extra.scale);
+                const isSelected = activeStamp?.target === extra.id;
+                return (
+                  <div
+                    key={extra.id}
+                    ref={(el) => {
+                      if (el) extraStampRefs.current.set(extra.id, el);
+                      else extraStampRefs.current.delete(extra.id);
+                    }}
+                    onPointerDown={(e) => handleStampPointerDown(e, extra.id, extra)}
+                    onPointerMove={handleStampPointerMove}
+                    onPointerUp={handleStampPointerUp}
+                    style={{
+                      left: `${extra.xPercent}%`,
+                      top: `${extra.yPercent}%`,
+                      width: `${m.widthPx}px`,
+                      minHeight: `${m.minHeightPx}px`,
+                      padding: `${m.padY}px ${m.padX}px`,
+                    }}
+                    title="Zusätzlichen Stempel frei verschieben · Ecke zieht Größe · × löscht"
+                    className={clsx(
+                      'group absolute z-10 flex cursor-grab flex-col items-center justify-center rounded border border-slate-500 bg-white text-center text-slate-900 shadow-md active:cursor-grabbing',
+                      isSelected && 'ring-2 ring-brand-500 ring-offset-1',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteExtraStamp(extra.id);
+                      }}
+                      title="Zusätzlichen Stempel löschen"
+                      aria-label="Zusätzlichen Stempel löschen"
+                      className={clsx(
+                        'absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white shadow transition-opacity hover:bg-rose-700',
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                      )}
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+
+                    <span
+                      style={{ fontSize: `${m.fontSizePx}px` }}
+                      className="max-w-full truncate font-bold leading-tight tracking-tight text-slate-900"
+                    >
+                      {costCenter || 'Kostenstelle'}
+                    </span>
+                    {signatureDataUrl ? (
+                      <img
+                        src={signatureDataUrl}
+                        alt="Unterschrift"
+                        draggable={false}
+                        style={{ maxHeight: `${m.sigMaxHeightPx}px` }}
+                        className="mt-0.5 max-w-full object-contain"
+                      />
+                    ) : (
+                      <span
+                        style={{ fontSize: `${Math.max(6, Math.round(m.fontSizePx * 0.78))}px` }}
+                        className="mt-0.5 italic text-slate-500"
+                      >
+                        Unterschrift
+                      </span>
+                    )}
+
+                    <div
+                      onPointerDown={(e) => handleResizePointerDown(e, extra.id, extra)}
+                      onPointerMove={handleResizePointerMove}
+                      onPointerUp={handleResizePointerUp}
+                      title="Stempelgröße per Ziehen ändern"
+                      aria-label="Stempelgröße ändern"
+                      className="absolute -bottom-1.5 -right-1.5 flex h-4 w-4 cursor-nwse-resize items-center justify-center rounded-full border border-brand-600 bg-white text-brand-700 shadow transition-transform hover:scale-110 group-hover:opacity-100"
+                    >
+                      <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden="true">
+                        <path
+                          d="M2 8 L8 2 M5 8 L8 5"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         ) : null}
       </div>
@@ -1124,10 +1415,12 @@ export function ReceiptCanvasPreview({
             ? 'Pipette aktiv: Klicke auf eine Stelle im Dokument (z. B. grauen Hintergrund), um exakt diesen Farbton aufzunehmen.'
             : showStamp
               ? pageNumber === 1
-                ? stampEnabled
-                  ? 'Tipp: Stempel verschieben, skalieren oder per × ausblenden · „Abdecken“ übermalt alte Unterschriften (mit Pipette auch grau) · Zoom bis 250%.'
-                  : 'Stempel für diesen Beleg ausgeblendet · Über „Stempel hinzufügen“ jederzeit wieder einblendbar · „Abdecken“ für weiße/farbige Felder.'
-                : 'Hinweis: Bei mehrseitigen Rechnungen wird der Stempel nur auf Seite 1 gedruckt. Abdeckfelder funktionieren auf jeder Seite.'
+                ? totalStampsOnPage > 0
+                  ? 'Tipp: Stempel verschieben, skalieren oder per × löschen · „+ Stempel“ setzt weitere Stempel (z. B. bei mehreren Quittungen) · „Abdecken“ übermalt fremde Stellen.'
+                  : 'Kein Stempel auf Seite 1 · Über „Stempel hinzufügen“ jederzeit platzierbar · „Abdecken“ für weiße/farbige Felder.'
+                : pageExtraStamps.length > 0
+                  ? `${pageExtraStamps.length} zusätzlicher Stempel auf Seite ${pageNumber} · Verschieben, skalieren oder per × entfernen · „+ Stempel“ fügt weitere hinzu.`
+                  : 'Hinweis: Standardmäßig wird nur Seite 1 gestempelt. Über „+ Stempel“ kannst du auf dieser Seite optional weitere Stempel platzieren.'
               : 'Stempeldruck ist für Quittungen in den Einstellungen deaktiviert · Abdeckfelder („Abdecken“ / „+ Feld“) lassen sich trotzdem nutzen.'}
       </div>
     </div>

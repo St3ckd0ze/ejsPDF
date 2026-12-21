@@ -214,7 +214,7 @@ function setupApplicationMenu(): void {
         },
         {
           label: 'Vergrößern',
-          accelerator: zoomAccelerator('+'),
+          accelerator: zoomAccelerator('Plus'),
           registerAccelerator: false,
           click: (_item, focusedWindow) =>
             adjustWindowZoom(focusedWindow as BrowserWindow | undefined, 'in'),

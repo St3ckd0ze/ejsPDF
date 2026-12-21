@@ -31,6 +31,7 @@ import type {
   BillingMode,
   BillingSession,
   CoverBox,
+  ExtraStamp,
   PageScaleMode,
   ReceiptMetaPatch,
   ScannedReceiptItem,
@@ -70,6 +71,7 @@ interface SessionRowState {
   amountText: string;
   stampPosition: StampPosition;
   stampEnabled: boolean;
+  extraStamps: ExtraStamp[];
   coverBoxes: CoverBox[];
   pageScaleMode: PageScaleMode;
   selectedPages?: number[];
@@ -122,6 +124,7 @@ export function BillingSessionView({
       amountText: amountToInputText(receipt.amount),
       stampPosition: receipt.stampPosition ?? { xPercent: 72, yPercent: 4 },
       stampEnabled: receipt.stampEnabled ?? true,
+      extraStamps: receipt.extraStamps ?? [],
       coverBoxes: receipt.coverBoxes ?? [],
       pageScaleMode: receipt.pageScaleMode ?? 'receipt',
       selectedPages: receipt.selectedPages,
@@ -263,6 +266,7 @@ export function BillingSessionView({
     amount: parseGermanAmount(row.amountText),
     stampPosition: row.stampPosition,
     stampEnabled: row.stampEnabled,
+    extraStamps: row.extraStamps,
     coverBoxes: row.coverBoxes,
     pageScaleMode: row.pageScaleMode,
     selectedPages: row.selectedPages,
@@ -511,6 +515,7 @@ export function BillingSessionView({
           amount: parseGermanAmount(row.amountText),
           stampPosition: row.stampPosition,
           stampEnabled: row.stampEnabled,
+          extraStamps: row.extraStamps,
           coverBoxes: row.coverBoxes,
           pageScaleMode: row.pageScaleMode,
           selectedPages: row.selectedPages,
@@ -909,6 +914,8 @@ export function BillingSessionView({
               onStampPositionChange={(pos) => updateRow(activeIndex, { stampPosition: pos })}
               stampEnabled={activeRow.stampEnabled}
               onStampEnabledChange={(enabled) => updateRow(activeIndex, { stampEnabled: enabled })}
+              extraStamps={activeRow.extraStamps}
+              onExtraStampsChange={(stamps) => updateRow(activeIndex, { extraStamps: stamps })}
               coverBoxes={activeRow.coverBoxes}
               onCoverBoxesChange={(boxes) => updateRow(activeIndex, { coverBoxes: boxes })}
               pageScaleMode={activeRow.pageScaleMode}

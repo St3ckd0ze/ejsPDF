@@ -626,4 +626,141 @@ describe('billingExportService', () => {
     expect(meta.quittungOutputFile).toBeUndefined();
     expect(meta.quittungBilledCount).toBeUndefined();
   });
+
+  it('rendert zusätzliche Stempel (extraStamps) auf Seite 1 & Folgeseiten und persistiert sie', async () => {
+    const root = await makeTempDir();
+    const yearDir = path.join(root, 'Projekte', 'Kombibeleg', '2026 - 11706009');
+    const baabDir = path.join(yearDir, 'BAAB');
+    await fs.mkdir(baabDir, { recursive: true });
+
+    const multiReceiptPath = path.join(baabDir, 'zwei_quittungen.pdf');
+    const multiReceiptBytes = await createSamplePdf(2, 'Beleg');
+    await fs.writeFile(multiReceiptPath, multiReceiptBytes);
+
+    const extraStamps = [
+      { id: 'st_p1_2', page: 1, xPercent: 70, yPercent: 52, scale: 1.1 },
+      { id: 'st_p2_1', page: 2, xPercent: 72, yPercent: 6, scale: 0.9 },
+    ];
+
+    const settings = {
+      rootDir: root,
+      outputDirRoot: '_Fertige_Abrechnungen',
+      outputFolders: {
+        baab: 'Barabrechnungen',
+        bavo: 'Barvorschussabrechnungen',
+        quittung: 'Quittungen',
+      },
+      profile: {
+        fullName: 'Florian Korb',
+        address: 'Teststraße 1',
+        iban: 'DE00',
+        bic: 'GENO',
+        parishName: 'Leverkusen-Schlebusch',
+        city: 'Leverkusen',
+        signatureFilePath: '',
+      },
+      ai: { provider: 'disabled' as const, model: 'gemini-3.5-flash-lite', hasApiKey: false },
+      behavior: { stampOnQuittung: true, autoRenameDoneFiles: false },
+    };
+
+    const resultWithPrimary = await assembleBillingPdf({
+      receipts: [
+        {
+          yearDirPath: yearDir,
+          relativeToYear: 'BAAB/zwei_quittungen.pdf',
+          filePath: multiReceiptPath,
+          fileName: 'zwei_quittungen.pdf',
+          fileType: 'pdf',
+          receiptDate: '12.12.2026',
+          purpose: 'Doppelbeleg',
+          costCenter: '11706009',
+          amount: 42.5,
+          stampPosition: { xPercent: 72, yPercent: 4, scale: 1 },
+          stampEnabled: true,
+          extraStamps,
+          aiExtracted: false,
+        },
+      ],
+      applyStamp: true,
+      title: 'ExtraStamps Test',
+      mediaLoader: async () => ({
+        filePath: multiReceiptPath,
+        mimeType: 'application/pdf',
+        bytes: multiReceiptBytes,
+        convertedFromHeic: false,
+      }),
+    });
+
+    const loadedWithPrimary = await PDFDocument.load(resultWithPrimary);
+    expect(loadedWithPrimary.getPageCount()).toBe(2);
+
+    // Auch wenn der Standard-Stempel auf Seite 1 deaktiviert ist, muss extraStamps auf Seite 2 gedruckt & gespeichert werden
+    const exportRes = await exportBillingSession({
+      request: {
+        mode: 'BAAB',
+        yearDirPath: yearDir,
+        exportExcel: false,
+        receipts: [
+          {
+            yearDirPath: yearDir,
+            relativeToYear: 'BAAB/zwei_quittungen.pdf',
+            filePath: multiReceiptPath,
+            fileName: 'zwei_quittungen.pdf',
+            fileType: 'pdf',
+            receiptDate: '12.12.2026',
+            purpose: 'Doppelbeleg',
+            costCenter: '11706009',
+            amount: 42.5,
+            stampPosition: { xPercent: 72, yPercent: 4 },
+            stampEnabled: false,
+            extraStamps: [{ id: 'st_only_p2', page: 2, xPercent: 68, yPercent: 10, scale: 1 }],
+            aiExtracted: false,
+          },
+        ],
+      },
+      settings,
+      coverSheetPdfRenderer: async () => createSamplePdf(1, 'Cover'),
+      now: new Date(2026, 11, 21),
+    });
+
+    const exportedPdfBytes = await fs.readFile(exportRes.pdfPath);
+    const exportedPdf = await PDFDocument.load(exportedPdfBytes);
+    expect(exportedPdf.getPageCount()).toBe(3);
+
+    const meta = await readYearMeta(yearDir);
+    expect(meta.receipts['BAAB/zwei_quittungen.pdf']?.stampEnabled).toBe(false);
+    expect(meta.receipts['BAAB/zwei_quittungen.pdf']?.extraStamps).toEqual([
+      { id: 'st_only_p2', page: 2, xPercent: 68, yPercent: 10, scale: 1 },
+    ]);
+
+    // Größerer Content-Stream auf Seite 2 als beim reinen ungestempelten Original bestätigt den aufgedruckten Stempel
+    const singleNoStamp = await assembleBillingPdf({
+      receipts: [
+        {
+          yearDirPath: yearDir,
+          relativeToYear: 'BAAB/zwei_quittungen.pdf',
+          filePath: multiReceiptPath,
+          fileName: 'zwei_quittungen.pdf',
+          fileType: 'pdf',
+          receiptDate: '12.12.2026',
+          purpose: 'Doppelbeleg',
+          costCenter: '11706009',
+          amount: 42.5,
+          stampPosition: { xPercent: 72, yPercent: 4 },
+          stampEnabled: false,
+          extraStamps: [],
+          aiExtracted: false,
+        },
+      ],
+      applyStamp: true,
+      title: 'NoStamp',
+      mediaLoader: async () => ({
+        filePath: multiReceiptPath,
+        mimeType: 'application/pdf',
+        bytes: multiReceiptBytes,
+        convertedFromHeic: false,
+      }),
+    });
+    expect(resultWithPrimary.length).toBeGreaterThan(singleNoStamp.length);
+  });
 });

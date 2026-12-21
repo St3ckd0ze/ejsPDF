@@ -433,6 +433,7 @@ export async function assembleBillingPdf(params: {
 
     const scaleMode: PageScaleMode = receipt.pageScaleMode ?? 'receipt';
     const allCoverBoxes = receipt.coverBoxes ?? [];
+    const allExtraStamps = receipt.extraStamps ?? [];
 
     if (media.mimeType === 'application/pdf') {
       const sourcePdf = await PDFDocument.load(media.bytes, { ignoreEncryption: true });
@@ -501,6 +502,25 @@ export async function assembleBillingPdf(params: {
         const boxesForPage = allCoverBoxes.filter((b) => b.page === pageNum1Based);
         drawCoverBoxesOnPage(added, boxesForPage);
 
+        // Zusätzliche optionale Stempel auf dieser Seite zeichnen
+        if (applyStamp) {
+          const extraForPage = allExtraStamps.filter((s) => s.page === pageNum1Based);
+          for (const extra of extraForPage) {
+            drawStampOnPage({
+              page: added,
+              costCenter: receipt.costCenter,
+              stampPosition: {
+                xPercent: extra.xPercent,
+                yPercent: extra.yPercent,
+                scale: extra.scale,
+              },
+              boldFont,
+              italicFont,
+              signatureImage,
+            });
+          }
+        }
+
         if (!firstPageForReceipt) {
           firstPageForReceipt = added;
         }
@@ -514,6 +534,23 @@ export async function assembleBillingPdf(params: {
       firstPageForReceipt = addImagePageToA4(mergedPdf, embeddedImg, rot, scaleMode);
       const boxesForPage = allCoverBoxes.filter((b) => b.page === 1);
       drawCoverBoxesOnPage(firstPageForReceipt, boxesForPage);
+      if (applyStamp) {
+        const extraForPage = allExtraStamps.filter((s) => s.page === 1);
+        for (const extra of extraForPage) {
+          drawStampOnPage({
+            page: firstPageForReceipt,
+            costCenter: receipt.costCenter,
+            stampPosition: {
+              xPercent: extra.xPercent,
+              yPercent: extra.yPercent,
+              scale: extra.scale,
+            },
+            boldFont,
+            italicFont,
+            signatureImage,
+          });
+        }
+      }
     }
 
     if (firstPageForReceipt) {
@@ -884,6 +921,7 @@ export async function exportBillingSession(params: {
         costCenter: r.costCenter,
         stampPosition: r.stampPosition,
         stampEnabled: r.stampEnabled ?? prevEntry.stampEnabled ?? true,
+        extraStamps: r.extraStamps ?? prevEntry.extraStamps ?? [],
         coverBoxes: r.coverBoxes ?? prevEntry.coverBoxes ?? [],
         pageScaleMode: r.pageScaleMode ?? 'receipt',
         selectedPages: r.selectedPages,

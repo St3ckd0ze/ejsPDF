@@ -241,6 +241,7 @@ export function DashboardView({
             costCenter: receipt.costCenter,
             stampPosition: receipt.stampPosition,
             stampEnabled: receipt.stampEnabled,
+            extraStamps: receipt.extraStamps,
             coverBoxes: receipt.coverBoxes,
             pageScaleMode: receipt.pageScaleMode,
             selectedPages: receipt.selectedPages,

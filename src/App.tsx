@@ -107,7 +107,7 @@ const INITIAL_WORKSPACE: WorkspaceScanResult = {
 };
 
 const INITIAL_UPDATE_STATE: AppUpdateState = {
-  currentVersion: '0.2.2',
+  currentVersion: '0.2.3',
   platform: 'web',
   isPackaged: false,
   isPortable: false,

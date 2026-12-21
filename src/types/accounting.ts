@@ -28,6 +28,14 @@ export interface CoverBox {
   color: string; // #rrggbb
 }
 
+export interface ExtraStamp {
+  id: string;
+  page: number; // 1-based page number
+  xPercent: number;
+  yPercent: number;
+  scale?: number;
+}
+
 export interface CostCenterEntry {
   id: string;
   category: CategoryName;
@@ -59,6 +67,7 @@ export interface ReceiptMetaEntry {
   billedIn?: ReceiptBilledRef[];
   stampPosition?: StampPosition;
   stampEnabled?: boolean;
+  extraStamps?: ExtraStamp[];
   coverBoxes?: CoverBox[];
   pageScaleMode?: PageScaleMode;
   selectedPages?: number[];
@@ -103,6 +112,7 @@ export interface ScannedReceiptItem {
   aiExtracted: boolean;
   stampPosition: StampPosition;
   stampEnabled: boolean;
+  extraStamps: ExtraStamp[];
   coverBoxes: CoverBox[];
   pageScaleMode: PageScaleMode;
   billedIn: ReceiptBilledRef[];
@@ -257,6 +267,7 @@ export interface ReceiptMetaPatch {
   costCenter?: string;
   stampPosition?: StampPosition;
   stampEnabled?: boolean;
+  extraStamps?: ExtraStamp[];
   coverBoxes?: CoverBox[];
   pageScaleMode?: PageScaleMode;
   selectedPages?: number[];
@@ -302,6 +313,7 @@ export interface BillingExportReceiptInput {
   amount: number | null;
   stampPosition: StampPosition;
   stampEnabled?: boolean;
+  extraStamps?: ExtraStamp[];
   coverBoxes?: CoverBox[];
   pageScaleMode?: PageScaleMode;
   selectedPages?: number[];
