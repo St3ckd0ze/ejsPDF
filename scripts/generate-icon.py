@@ -23,11 +23,12 @@ def main() -> None:
     root = Path(__file__).resolve().parent.parent
     logo_path = root / "src" / "assets" / "ejs-logo.png"
     out_path = root / "build" / "icon.png"
+    tight_out_path = root / "build" / "logo-tight.png"
 
     canvas_size = 1024
-    tile_margin = 92  # leaves Apple-standard ~10% transparent outer padding on 1024x1024
-    tile_size = canvas_size - 2 * tile_margin  # 840px
-    corner_radius = 190  # macOS squircle ratio (~22.6% of tile width)
+    tile_margin = 84  # tight Apple squircle bounds (tile_size = 856px)
+    tile_size = canvas_size - 2 * tile_margin  # 856px
+    corner_radius = 192  # macOS squircle ratio (~22.4% of tile width)
 
     mask = make_squircle_mask(canvas_size, tile_margin, corner_radius)
 
@@ -67,14 +68,23 @@ def main() -> None:
     )
     border_layer = border_big.resize((canvas_size, canvas_size), Image.Resampling.LANCZOS)
 
-    # Scale EJS logo large (~80% of tile width) with LANCZOS + subtle crispness pass
+    # Scale EJS logo large (~90% of tile width) with LANCZOS + subtle crispness pass
     logo = Image.open(logo_path).convert("RGBA")
     bbox = logo.getbbox()
     if bbox:
         logo = logo.crop(bbox)
 
-    target_max = round(tile_size * 0.80)  # ~672 px
+    # Save tightly cropped transparent logo for Splash Screen (max edge 512px)
     lw, lh = logo.size
+    tight_scale = 512 / max(lw, lh)
+    tight_w = round(lw * tight_scale)
+    tight_h = round(lh * tight_scale)
+    logo_tight = logo.resize((tight_w, tight_h), Image.Resampling.LANCZOS)
+    logo_tight = logo_tight.filter(ImageFilter.UnsharpMask(radius=1.2, percent=105, threshold=4))
+    logo_tight.save(tight_out_path, format="PNG", optimize=True)
+    print(f"Generated {tight_out_path} ({tight_w}x{tight_h})")
+
+    target_max = round(tile_size * 0.90)  # ~770 px
     scale = min(target_max / lw, target_max / lh)
     new_w = round(lw * scale)
     new_h = round(lh * scale)

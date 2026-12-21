@@ -26,7 +26,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import clsx from 'clsx';
-import type { AiProvider, AppSettings, SplashStyle } from '../types/accounting';
+import type { AiProvider, AppSettings } from '../types/accounting';
 import type { AppUpdateState } from '../types/updater';
 import {
   hasAccountingDesktopApi,
@@ -73,7 +73,6 @@ interface SettingsDraft {
   model: string;
   stampOnQuittung: boolean;
   autoRenameDoneFiles: boolean;
-  splashStyle?: SplashStyle;
 }
 
 function readSettingsDraft(): Partial<SettingsDraft> | null {
@@ -156,9 +155,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const [autoRenameDoneFiles, setAutoRenameDoneFiles] = useState(
     () => initialDraft?.autoRenameDoneFiles ?? settings.behavior.autoRenameDoneFiles,
   );
-  const [splashStyle, setSplashStyle] = useState<SplashStyle>(
-    () => initialDraft?.splashStyle ?? settings.behavior.splashStyle ?? 'riot-split',
-  );
 
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -186,7 +182,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setApiKeyInput('');
     setStampOnQuittung(settings.behavior.stampOnQuittung);
     setAutoRenameDoneFiles(settings.behavior.autoRenameDoneFiles);
-    setSplashStyle(settings.behavior.splashStyle ?? 'riot-split');
     setSaveFeedback(null);
     setErrorFeedback(null);
   }, [settings]);
@@ -216,9 +211,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setAutoRenameDoneFiles((cur) =>
       cur === prev.behavior.autoRenameDoneFiles ? settings.behavior.autoRenameDoneFiles : cur,
     );
-    const prevSplash = prev.behavior.splashStyle ?? 'riot-split';
-    const nextSplash = settings.behavior.splashStyle ?? 'riot-split';
-    setSplashStyle((cur) => (cur === prevSplash ? nextSplash : cur));
 
     prevSettingsRef.current = settings;
   }, [settings]);
@@ -238,8 +230,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       model !== settings.ai.model ||
       apiKeyInput.trim().length > 0 ||
       stampOnQuittung !== settings.behavior.stampOnQuittung ||
-      autoRenameDoneFiles !== settings.behavior.autoRenameDoneFiles ||
-      splashStyle !== (settings.behavior.splashStyle ?? 'riot-split'),
+      autoRenameDoneFiles !== settings.behavior.autoRenameDoneFiles,
     [
       address,
       apiKeyInput,
@@ -255,7 +246,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       provider,
       rootDir,
       settings,
-      splashStyle,
       stampOnQuittung,
     ],
   );
@@ -283,7 +273,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         model,
         stampOnQuittung,
         autoRenameDoneFiles,
-        splashStyle,
       });
     } else {
       clearSettingsDraft();
@@ -302,7 +291,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     outputDirRoot,
     provider,
     rootDir,
-    splashStyle,
     stampOnQuittung,
     toast,
   ]);
@@ -338,7 +326,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         behavior: {
           stampOnQuittung,
           autoRenameDoneFiles,
-          splashStyle,
+          splashStyle: 'riot-split',
         },
       });
       clearSettingsDraft();
@@ -373,7 +361,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     outputDirRoot,
     provider,
     rootDir,
-    splashStyle,
     stampOnQuittung,
     toast,
   ]);
@@ -987,71 +974,24 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
             </div>
           </label>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">
-              Start-Animation (Transparenter Desktop-Launch)
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Wähle den Launch-Effekt beim Öffnen der App – beide schweben rahmenlos direkt über
-              dem Desktop.
-            </p>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-              {(
-                [
-                  {
-                    id: 'riot-split' as const,
-                    title: 'Idee 1: Riot-Style Split',
-                    desc: 'Logo ploppt auf, gleitet nach links und enthüllt „ejsPDF“ mit Leuchtlinie.',
-                  },
-                  {
-                    id: 'kinetic-ring' as const,
-                    title: 'Idee 2: Kinetic Ring',
-                    desc: 'Schwebendes Emblem mit animiertem SVG-Leuchtring & Buchstaben-Reveal.',
-                  },
-                ] as const
-              ).map((option) => {
-                const selected = splashStyle === option.id;
-                return (
-                  <div
-                    key={option.id}
-                    className={clsx(
-                      'flex flex-col justify-between gap-2.5 rounded-xl border p-3 transition-colors',
-                      selected
-                        ? 'border-brand-500 bg-brand-50/70 dark:border-brand-500 dark:bg-brand-950/40'
-                        : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
-                    )}
-                  >
-                    <label className="flex cursor-pointer items-start gap-2.5">
-                      <input
-                        type="radio"
-                        name="splash-style"
-                        value={option.id}
-                        checked={selected}
-                        onChange={() => setSplashStyle(option.id)}
-                        className="mt-0.5 h-4 w-4 border-slate-300 text-brand-600 focus:ring-brand-500"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">
-                          {option.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                          {option.desc}
-                        </p>
-                      </div>
-                    </label>
-                    {window.ejsApi?.isElectron && (
-                      <button
-                        type="button"
-                        onClick={() => void window.ejsApi?.previewSplash(option.id)}
-                        className="self-start rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                      >
-                        Live testen
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Start-Animation (Transparenter Desktop-Launch)
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Rahmenlose Riot-Style-Startanimation direkt über dem Desktop.
+              </p>
             </div>
+            {window.ejsApi?.isElectron && (
+              <button
+                type="button"
+                onClick={() => void window.ejsApi?.previewSplash('riot-split')}
+                className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                Start-Animation testen
+              </button>
+            )}
           </div>
         </div>
       </section>

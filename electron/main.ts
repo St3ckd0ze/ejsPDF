@@ -6,7 +6,6 @@ import type { SplashStyle } from './types';
 import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
 import { stopWorkspaceWatcher } from './services/cloudSyncService';
 import { isHeicFile, loadMediaFile } from './services/mediaService';
-import { getSettings } from './services/settingsStore';
 import { buildTransparentSplashHtml } from './services/splashHtml';
 import {
   checkForUpdates,
@@ -158,20 +157,27 @@ function getAppIcon() {
 let cachedSplashLogoUrl: string | null = null;
 function getSplashLogoDataUrl(): string {
   if (cachedSplashLogoUrl !== null) return cachedSplashLogoUrl;
-  try {
-    const iconPath = path.join(__dirname, '../build/icon.png');
-    const buf = readFileSync(iconPath);
-    cachedSplashLogoUrl = `data:image/png;base64,${buf.toString('base64')}`;
-  } catch {
-    cachedSplashLogoUrl = '';
+  const candidates = [
+    path.join(__dirname, '../build/logo-tight.png'),
+    path.join(__dirname, '../build/icon.png'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const buf = readFileSync(candidate);
+      cachedSplashLogoUrl = `data:image/png;base64,${buf.toString('base64')}`;
+      return cachedSplashLogoUrl;
+    } catch {
+      // Nächsten Fallback testen
+    }
   }
+  cachedSplashLogoUrl = '';
   return cachedSplashLogoUrl;
 }
 
 function createSplashWindow(style: SplashStyle): BrowserWindow {
   const splash = new BrowserWindow({
-    width: 540,
-    height: 320,
+    width: 760,
+    height: 420,
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -190,6 +196,7 @@ function createSplashWindow(style: SplashStyle): BrowserWindow {
       sandbox: true,
     },
   });
+  splash.setBackgroundColor('#00000000');
 
   const html = buildTransparentSplashHtml({
     style,
@@ -522,13 +529,12 @@ function registerIpcHandlers(): void {
     onAppReadyCallback?.();
   });
 
-  ipcMain.handle('ejs:preview-splash', async (_event, style: SplashStyle) => {
+  ipcMain.handle('ejs:preview-splash', async () => {
     if (activePreviewSplash && !activePreviewSplash.isDestroyed()) {
       activePreviewSplash.close();
       activePreviewSplash = null;
     }
-    const safeStyle: SplashStyle = style === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split';
-    const previewWin = createSplashWindow(safeStyle);
+    const previewWin = createSplashWindow('riot-split');
     activePreviewSplash = previewWin;
 
     setTimeout(() => {
@@ -544,13 +550,13 @@ function registerIpcHandlers(): void {
           activePreviewSplash = null;
         }
       }, 260);
-    }, 2100);
+    }, 2250);
   });
 }
 
 app.whenReady().then(async () => {
   const dockIcon = getAppIcon();
-  if (process.platform === 'darwin' && dockIcon) {
+  if (process.platform === 'darwin' && !app.isPackaged && dockIcon) {
     app.dock?.setIcon(dockIcon);
   }
   app.setAboutPanelOptions({
@@ -581,12 +587,8 @@ app.whenReady().then(async () => {
   registerAccountingIpcHandlers();
   initUpdaterService();
 
-  const initialSettings = await getSettings().catch(() => null);
-  const splashStyle: SplashStyle =
-    initialSettings?.behavior?.splashStyle === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split';
-
   const startedAt = Date.now();
-  const splashWin = createSplashWindow(splashStyle);
+  const splashWin = createSplashWindow('riot-split');
   const mainWin = createMainWindow(false);
 
   let revealed = false;
@@ -624,7 +626,7 @@ app.whenReady().then(async () => {
 
   onAppReadyCallback = () => {
     const elapsed = Date.now() - startedAt;
-    const remaining = Math.max(0, 1550 - elapsed);
+    const remaining = Math.max(0, 1700 - elapsed);
     if (remaining === 0) {
       revealMainWindow();
     } else if (!minDwellTimer) {

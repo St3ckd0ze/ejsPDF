@@ -77,7 +77,7 @@
 ## Gesammelt für nächstes Update (lokal im Test – noch nicht als Release getaggt)
 - [x] **Pakete verschlankt:** 5 reine Frontend-Pakete (`clsx`, `lucide-react`, `pdfjs-dist`, `react`, `react-dom`) nach `devDependencies` verschoben + `*.map` / Browser-Bundles aus `app.asar` ausgeschlossen (`package.json`)
 - [x] **Stiller Hintergrund-Sync (Weg A):** `cloudSyncService.ts` mit rekursivem `fs.watch`, stillen Materialisierungen bei **„Ordner neu einlesen“**, Konfliktwarnung & macOS-*Download behalten*-Tipp im Dashboard (alter Branch `feature/nextcloud-sync` lokal & auf GitHub gelöscht)
-- [x] **Transparenter 2-Fenster-Launch-Splash (Idee 1 & 2 zum Testen):** Rahmenlos transparentes Splash-Fenster über dem Desktop (`splashHtml.ts`, `main.ts`) mit Auswahl & **„Live testen“**-Buttons in den Einstellungen (**Idee 1: Riot-Style Split** & **Idee 2: Kinetic Ring**)
+- [x] **Transparenter Launch-Splash (Idee 1: Riot-Style Split, ~145 %):** Rahmenlos transparentes `760×420` Splash-Fenster über dem Desktop (`splashHtml.ts`, `main.ts`) mit exakt mittig am Logo verankerten Effekten (`.emblem-anchor` mit mehrfarbiger EJS-Aura & doppelter Schockwelle), eng beschnittenem `build/logo-tight.png` (ohne doppelten weißen Rand), engem App-Icon (`build/icon.png` aus `generate-icon.py`), identischem macOS-Dock-Icon (offen vs. geschlossen via `!app.isPackaged`-Guard) & **„Start-Animation testen“**-Button in den Einstellungen
 
 ## Optional / Nächste Schritte
 - [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)

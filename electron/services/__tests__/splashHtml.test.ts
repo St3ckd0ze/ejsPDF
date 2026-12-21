@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTransparentSplashHtml } from '../splashHtml';
 
 describe('splashHtml', () => {
-  it('erzeugt die transparente Riot-Style Split-Animation mit Exit-Klasse und reduced-motion', () => {
+  it('erzeugt die transparente Riot-Style Split-Animation mit exakt zentrierten Effekten', () => {
     const html = buildTransparentSplashHtml({
       style: 'riot-split',
       logoDataUrl: 'data:image/png;base64,AAA=',
@@ -13,20 +13,24 @@ describe('splashHtml', () => {
     expect(html).toContain('prefers-reduced-motion: no-preference');
     expect(html).toContain('Evangelische Jugend');
     expect(html).toContain('v0.2.7');
-    expect(html).toContain('emblemSplit');
+    expect(html).toContain('emblem-anchor');
+    expect(html).toContain('aura-glow');
+    expect(html).toContain('shockwave-1');
+    expect(html).toContain('shockwave-2');
+    expect(html).toContain('pill-bg');
+    expect(html).toContain('emblemGlide');
   });
 
-  it('erzeugt die transparente Kinetic-Ring-Animation mit SVG-Ring und Buchstaben-Reveal', () => {
+  it('fällt bei älterem gespeichertem Stil (kinetic-ring) sauber auf den Riot-Style-Splash zurück', () => {
     const html = buildTransparentSplashHtml({
       style: 'kinetic-ring',
       logoDataUrl: 'data:image/png;base64,BBB=',
       version: '0.2.7',
     });
     expect(html).toContain('background: transparent !important');
-    expect(html).toContain('is-exiting');
-    expect(html).toContain('prefers-reduced-motion: no-preference');
-    expect(html).toContain('ring-main');
-    expect(html).toContain('arcDraw');
+    expect(html).toContain('emblem-anchor');
+    expect(html).toContain('emblemGlide');
     expect(html).toContain('v0.2.7');
+    expect(html).not.toContain('ring-main');
   });
 });

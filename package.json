@@ -59,6 +59,7 @@
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.png",
+      "build/logo-tight.png",
       "package.json",
       "!**/*.map",
       "!node_modules/exceljs/dist/**",

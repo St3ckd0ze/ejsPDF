@@ -40,51 +40,91 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 500px;
-    height: 220px;
+    width: 720px;
+    height: 360px;
     transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   body.is-exiting .stage {
     opacity: 0;
-    transform: scale(1.06);
-  }
-  .shockwave {
-    position: absolute;
-    width: 96px;
-    height: 96px;
-    border-radius: 30px;
-    border: 2px solid rgba(56, 189, 248, 0.75);
-    box-shadow: 0 0 28px rgba(19, 92, 245, 0.45);
-    opacity: 0;
-    transform: scale(0.75);
-    pointer-events: none;
+    transform: scale(1.04);
   }
   .pill {
     position: relative;
     display: flex;
     align-items: center;
-    padding: 18px 34px 18px 18px;
-    border-radius: 30px;
-    background: rgba(11, 18, 34, 0.88);
+    width: 520px;
+    height: 170px;
+    padding: 26px 46px 26px 26px;
+    overflow: visible;
+  }
+  .pill-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: 38px;
+    background: rgba(11, 18, 34, 0.90);
     border: 1px solid rgba(148, 163, 184, 0.24);
-    box-shadow: 0 28px 64px -18px rgba(2, 6, 23, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.12) inset;
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    overflow: hidden;
+    box-shadow: 0 34px 76px -18px rgba(2, 6, 23, 0.84), 0 0 0 1px rgba(56, 189, 248, 0.14) inset;
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    transform-origin: center center;
+  }
+  .emblem-anchor {
+    position: relative;
+    z-index: 2;
+    width: 118px;
+    height: 118px;
+    flex-shrink: 0;
+  }
+  .aura-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 0;
+    width: 240px;
+    height: 240px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background:
+      radial-gradient(circle at 38% 42%, rgba(19, 92, 245, 0.52) 0%, rgba(56, 189, 248, 0.30) 36%, transparent 68%),
+      radial-gradient(circle at 68% 62%, rgba(220, 38, 38, 0.26) 0%, rgba(239, 68, 68, 0.12) 38%, transparent 68%);
+    filter: blur(22px);
+    pointer-events: none;
+  }
+  .shockwave {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    width: 126px;
+    height: 126px;
+    border-radius: 32px;
+    transform: translate(-50%, -50%) scale(0.8);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .shockwave-1 {
+    border: 2.5px solid rgba(56, 189, 248, 0.85);
+    box-shadow: 0 0 34px rgba(19, 92, 245, 0.55);
+  }
+  .shockwave-2 {
+    border: 1.5px solid rgba(248, 113, 113, 0.62);
+    box-shadow: 0 0 26px rgba(56, 189, 248, 0.35);
   }
   .emblem {
     position: relative;
     z-index: 2;
-    width: 78px;
-    height: 78px;
-    border-radius: 22px;
-    background: linear-gradient(145deg, #ffffff 0%, #eff6ff 100%);
-    padding: 10px;
+    width: 118px;
+    height: 118px;
+    border-radius: 28px;
+    background: linear-gradient(180deg, #ffffff 0%, #f3f6fb 100%);
+    padding: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 12px 30px -8px rgba(19, 92, 245, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
-    flex-shrink: 0;
+    box-shadow:
+      0 18px 42px -10px rgba(19, 92, 245, 0.58),
+      0 0 0 1px rgba(255, 255, 255, 0.72) inset;
     overflow: hidden;
   }
   .emblem img {
@@ -96,26 +136,28 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
   .sheen {
     position: absolute;
     inset: 0;
-    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.75) 50%, transparent 75%);
-    transform: translateX(-140%);
+    background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.82) 50%, transparent 76%);
+    transform: translateX(-145%);
     pointer-events: none;
   }
   .wordmark-wrap {
     position: relative;
+    z-index: 2;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    margin-left: 22px;
+    margin-left: 30px;
+    width: 300px;
     padding-right: 4px;
   }
   .wordmark-row {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 12px;
   }
   .brand {
-    font-size: 40px;
+    font-size: 56px;
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -128,87 +170,112 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     color: transparent;
   }
   .ver {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    color: rgba(148, 163, 184, 0.9);
-    background: rgba(148, 163, 184, 0.14);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: rgba(186, 230, 253, 0.92);
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 999px;
-    padding: 2px 8px;
+    padding: 3px 10px;
     letter-spacing: 0.02em;
   }
   .sub {
-    margin-top: 6px;
-    font-size: 10px;
+    margin-top: 8px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.26em;
+    letter-spacing: 0.28em;
     text-transform: uppercase;
-    color: rgba(186, 230, 253, 0.72);
+    color: rgba(186, 230, 253, 0.78);
+    white-space: nowrap;
   }
   .accent-track {
     position: relative;
-    margin-top: 10px;
-    width: 196px;
-    height: 2.5px;
+    margin-top: 14px;
+    width: 280px;
+    height: 3.5px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.2);
+    background: rgba(148, 163, 184, 0.22);
     overflow: hidden;
   }
   .accent-bar {
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: linear-gradient(90deg, #135cf5 0%, #38bdf8 60%, #e0f2fe 100%);
+    background: linear-gradient(90deg, #135cf5 0%, #38bdf8 58%, #e0f2fe 100%);
     transform-origin: left center;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.78);
   }
 
-  @keyframes popInPill {
-    0% { opacity: 0; transform: scale(0.84) translateY(8px); }
-    100% { opacity: 1; transform: scale(1) translateY(0); }
+  /* Exakte Zentrierung: pill-Mitte = 260px, emblem-anchor Ruhe-Mitte = 26 + 59 = 85px -> Versatz = 175px */
+  @keyframes emblemGlide {
+    0% { transform: translateX(175px); }
+    42% { transform: translateX(175px); }
+    100% { transform: translateX(0); }
   }
-  @keyframes emblemSplit {
-    0% { transform: scale(0.6) translateX(70px); opacity: 0; }
-    34% { transform: scale(1.06) translateX(70px); opacity: 1; }
-    52% { transform: scale(1) translateX(70px); opacity: 1; }
-    100% { transform: scale(1) translateX(0); opacity: 1; }
+  @keyframes emblemImpact {
+    0% { opacity: 0; transform: scale(0.58); filter: brightness(2.0); }
+    24% { opacity: 1; transform: scale(1.06); filter: brightness(1.38); }
+    42% { opacity: 1; transform: scale(1); filter: brightness(1); }
+    100% { opacity: 1; transform: scale(1); filter: brightness(1); }
   }
-  @keyframes shockwavePulse {
-    0% { opacity: 0; transform: scale(0.7); }
-    24% { opacity: 0.9; transform: scale(1.05); }
-    60% { opacity: 0; transform: scale(1.85); }
-    100% { opacity: 0; transform: scale(1.85); }
+  @keyframes auraPulse {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
+    26% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.08); }
+    62% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.96); }
+    100% { opacity: 0.42; transform: translate(-50%, -50%) scale(0.92); }
+  }
+  @keyframes shockwaveRing1 {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+    18% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.02); }
+    72%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.92); }
+  }
+  @keyframes shockwaveRing2 {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
+    24% { opacity: 0.72; transform: translate(-50%, -50%) scale(1.06); }
+    82%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.22); }
+  }
+  @keyframes pillUnfold {
+    0% { opacity: 0; transform: scaleX(0.32) scaleY(0.88); }
+    100% { opacity: 1; transform: scaleX(1) scaleY(1); }
   }
   @keyframes wordReveal {
-    0%, 38% { opacity: 0; transform: translateX(-28px); clip-path: inset(0 100% 0 0); }
+    0%, 26% { opacity: 0; transform: translateX(-34px); clip-path: inset(0 100% 0 0); }
     100% { opacity: 1; transform: translateX(0); clip-path: inset(0 0 0 0); }
   }
   @keyframes sheenSweep {
-    0%, 28% { transform: translateX(-140%); }
-    68%, 100% { transform: translateX(160%); }
+    0%, 32% { transform: translateX(-145%); }
+    74%, 100% { transform: translateX(165%); }
   }
   @keyframes barFill {
-    0%, 32% { transform: scaleX(0); }
-    88%, 100% { transform: scaleX(1); }
+    0%, 24% { transform: scaleX(0); }
+    90%, 100% { transform: scaleX(1); }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .pill { animation: popInPill 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .emblem { animation: emblemSplit 980ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .shockwave { animation: shockwavePulse 900ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both; }
-    .wordmark-wrap { animation: wordReveal 760ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both; }
-    .sheen { animation: sheenSweep 1600ms cubic-bezier(0.22, 1, 0.36, 1) 220ms infinite; }
-    .accent-bar { animation: barFill 1300ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both; }
+    .emblem-anchor { animation: emblemGlide 1060ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .emblem { animation: emblemImpact 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .aura-glow { animation: auraPulse 1400ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both; }
+    .shockwave-1 { animation: shockwaveRing1 860ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both; }
+    .shockwave-2 { animation: shockwaveRing2 1040ms cubic-bezier(0.16, 1, 0.3, 1) 210ms both; }
+    .pill-bg { animation: pillUnfold 640ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; }
+    .wordmark-wrap { animation: wordReveal 760ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both; }
+    .sheen { animation: sheenSweep 1750ms cubic-bezier(0.22, 1, 0.36, 1) 360ms infinite; }
+    .accent-bar { animation: barFill 1180ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; }
   }
 </style>
 </head>
 <body>
   <div class="stage">
-    <div class="shockwave"></div>
     <div class="pill">
-      <div class="emblem">
-        <img src="${logoSrc}" alt="ejsPDF" />
-        <div class="sheen"></div>
+      <div class="pill-bg"></div>
+      <div class="emblem-anchor">
+        <div class="aura-glow"></div>
+        <div class="shockwave shockwave-1"></div>
+        <div class="shockwave shockwave-2"></div>
+        <div class="emblem">
+          <img src="${logoSrc}" alt="ejsPDF" />
+          <div class="sheen"></div>
+        </div>
       </div>
       <div class="wordmark-wrap">
         <div class="wordmark-row">
@@ -226,235 +293,8 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
 </html>`;
 }
 
-function buildKineticRingHtml(logoSrc: string, safeVersion: string): string {
-  return `<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%;
-    height: 100%;
-    background: transparent !important;
-    overflow: hidden;
-    user-select: none;
-    -webkit-user-select: none;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  }
-  body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .stage {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 360px;
-    height: 280px;
-    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  body.is-exiting .stage {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  .aura {
-    position: absolute;
-    top: 12px;
-    width: 170px;
-    height: 170px;
-    border-radius: 999px;
-    background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(19, 92, 245, 0.22) 45%, transparent 72%);
-    filter: blur(16px);
-    pointer-events: none;
-  }
-  .ring-wrap {
-    position: relative;
-    width: 158px;
-    height: 158px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .ring-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-  .ring-outer {
-    transform-origin: 79px 79px;
-  }
-  .core {
-    position: relative;
-    width: 102px;
-    height: 102px;
-    border-radius: 999px;
-    background: linear-gradient(155deg, rgba(15, 23, 42, 0.94) 0%, rgba(9, 14, 28, 0.96) 100%);
-    border: 1px solid rgba(148, 163, 184, 0.26);
-    box-shadow: 0 24px 50px -12px rgba(2, 6, 23, 0.8), 0 0 26px rgba(19, 92, 245, 0.32);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
-  }
-  .core-inner {
-    width: 100%;
-    height: 100%;
-    border-radius: 18px;
-    background: #ffffff;
-    padding: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  }
-  .core-inner img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-  }
-  .title-pill {
-    margin-top: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 18px;
-    border-radius: 999px;
-    background: rgba(11, 18, 34, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    box-shadow: 0 18px 36px -12px rgba(2, 6, 23, 0.72);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-  }
-  .letters {
-    display: flex;
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: #f8fafc;
-  }
-  .letters span {
-    display: inline-block;
-  }
-  .letters .accent {
-    color: #38bdf8;
-  }
-  .ver {
-    font-size: 10px;
-    font-weight: 700;
-    color: rgba(186, 230, 253, 0.82);
-    background: rgba(56, 189, 248, 0.14);
-    border-radius: 999px;
-    padding: 1.5px 7px;
-  }
-
-  @keyframes corePop {
-    0% { opacity: 0; transform: scale(0.72); }
-    100% { opacity: 1; transform: scale(1); }
-  }
-  @keyframes arcDraw {
-    0% { stroke-dashoffset: 389; opacity: 0.4; }
-    65% { stroke-dashoffset: 40; opacity: 1; }
-    100% { stroke-dashoffset: 0; opacity: 1; }
-  }
-  @keyframes outerSpin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(-360deg); }
-  }
-  @keyframes pillRise {
-    0% { opacity: 0; transform: translateY(10px) scale(0.94); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes letterFade {
-    0% { opacity: 0; transform: translateY(6px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes auraBreath {
-    0%, 100% { opacity: 0.65; transform: scale(0.95); }
-    50% { opacity: 1; transform: scale(1.08); }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .core { animation: corePop 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .ring-main { animation: arcDraw 1150ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both; }
-    .ring-outer { animation: outerSpin 8s linear infinite; }
-    .title-pill { animation: pillRise 480ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both; }
-    .aura { animation: auraBreath 2.6s ease-in-out infinite; }
-    .letters span { animation: letterFade 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .letters span:nth-child(1) { animation-delay: 280ms; }
-    .letters span:nth-child(2) { animation-delay: 340ms; }
-    .letters span:nth-child(3) { animation-delay: 400ms; }
-    .letters span:nth-child(4) { animation-delay: 460ms; }
-    .letters span:nth-child(5) { animation-delay: 520ms; }
-    .letters span:nth-child(6) { animation-delay: 580ms; }
-  }
-</style>
-</head>
-<body>
-  <div class="stage">
-    <div class="aura"></div>
-    <div class="ring-wrap">
-      <svg class="ring-svg" viewBox="0 0 158 158" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="ejsGrad" x1="0" y1="0" x2="158" y2="158" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#135cf5" />
-            <stop offset="55%" stop-color="#38bdf8" />
-            <stop offset="100%" stop-color="#e0f2fe" />
-          </linearGradient>
-        </defs>
-        <circle cx="79" cy="79" r="62" stroke="rgba(148,163,184,0.22)" stroke-width="3.5" />
-        <circle
-          class="ring-main"
-          cx="79"
-          cy="79"
-          r="62"
-          stroke="url(#ejsGrad)"
-          stroke-width="3.5"
-          stroke-linecap="round"
-          stroke-dasharray="389.56"
-          stroke-dashoffset="0"
-          transform="rotate(-90 79 79)"
-        />
-        <circle
-          class="ring-outer"
-          cx="79"
-          cy="79"
-          r="72"
-          stroke="rgba(56,189,248,0.45)"
-          stroke-width="1.2"
-          stroke-dasharray="18 14 4 14"
-          stroke-linecap="round"
-        />
-      </svg>
-      <div class="core">
-        <div class="core-inner">
-          <img src="${logoSrc}" alt="ejsPDF" />
-        </div>
-      </div>
-    </div>
-
-    <div class="title-pill">
-      <div class="letters" aria-label="ejsPDF">
-        <span>e</span><span>j</span><span>s</span><span class="accent">P</span><span class="accent">D</span><span class="accent">F</span>
-      </div>
-      <div class="ver">v${safeVersion}</div>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
 export function buildTransparentSplashHtml(options: TransparentSplashOptions): string {
   const safeVersion = escapeHtml(options.version);
   const safeLogo = escapeHtml(options.logoDataUrl);
-  if (options.style === 'kinetic-ring') {
-    return buildKineticRingHtml(safeLogo, safeVersion);
-  }
   return buildRiotSplitHtml(safeLogo, safeVersion);
 }
