@@ -22,7 +22,7 @@ export function resolveMacAppBundlePath(
   homeDir: string,
 ): MacAppBundleTarget | null {
   if (!execPath) return null;
-  const bundlePath = path.resolve(execPath, '..', '..', '..');
+  const bundlePath = path.posix.resolve(execPath, '..', '..', '..');
   if (!bundlePath.toLowerCase().endsWith('.app')) {
     return null;
   }
@@ -32,7 +32,7 @@ export function resolveMacAppBundlePath(
     bundlePath.includes('/AppTranslocation/')
   ) {
     return {
-      targetAppPath: path.join(homeDir, 'Applications', 'ejsPDF.app'),
+      targetAppPath: path.posix.join(homeDir, 'Applications', 'ejsPDF.app'),
       isTranslocatedOrReadOnlyVolume: true,
     };
   }
