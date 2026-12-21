@@ -92,7 +92,7 @@ const INITIAL_SETTINGS: AppSettings = {
   behavior: {
     stampOnQuittung: true,
     autoRenameDoneFiles: true,
-    startFullscreen: false,
+    startMaximized: false,
   },
 };
 

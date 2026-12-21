@@ -204,7 +204,7 @@ export interface AppSettings {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
     splashStyle?: SplashStyle;
-    startFullscreen?: boolean;
+    startMaximized?: boolean;
   };
 }
 
@@ -232,7 +232,7 @@ export interface AppSettingsUpdatePayload {
     stampOnQuittung?: boolean;
     autoRenameDoneFiles?: boolean;
     splashStyle?: SplashStyle;
-    startFullscreen?: boolean;
+    startMaximized?: boolean;
   };
 }
 

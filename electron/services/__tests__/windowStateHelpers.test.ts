@@ -21,14 +21,13 @@ afterEach(async () => {
 });
 
 describe('windowStateHelpers', () => {
-  it('füllt beim Erststart (ohne gespeicherte Größe) den nutzbaren Bildschirm ohne Vollbild', () => {
+  it('füllt beim Erststart (ohne gespeicherte Größe) den nutzbaren Bildschirm maximiert', () => {
     expect(resolveInitialWindowBounds(undefined, PRIMARY, [PRIMARY], false)).toEqual({
       x: PRIMARY.x,
       y: PRIMARY.y,
       width: PRIMARY.width,
       height: PRIMARY.height,
       shouldMaximize: true,
-      shouldFullscreen: false,
     });
 
     expect(
@@ -39,7 +38,6 @@ describe('windowStateHelpers', () => {
       width: PRIMARY.width,
       height: PRIMARY.height,
       shouldMaximize: true,
-      shouldFullscreen: false,
     });
   });
 
@@ -51,7 +49,6 @@ describe('windowStateHelpers', () => {
       width: 1280,
       height: 820,
       shouldMaximize: false,
-      shouldFullscreen: false,
     });
   });
 
@@ -63,7 +60,6 @@ describe('windowStateHelpers', () => {
       width: SECONDARY.width,
       height: SECONDARY.height,
       shouldMaximize: true,
-      shouldFullscreen: false,
     });
   });
 
@@ -75,19 +71,17 @@ describe('windowStateHelpers', () => {
       width: PRIMARY.width,
       height: PRIMARY.height,
       shouldMaximize: false,
-      shouldFullscreen: false,
     });
   });
 
-  it('ignoriert gespeicherte Größe bei startFullscreen === true', () => {
+  it('ignoriert gespeicherte kleinere Maße bei alwaysStartMaximized === true', () => {
     const saved = { x: 120, y: 80, width: 1280, height: 820, isMaximized: false };
     expect(resolveInitialWindowBounds(saved, PRIMARY, [PRIMARY], true)).toEqual({
       x: PRIMARY.x,
       y: PRIMARY.y,
       width: PRIMARY.width,
       height: PRIMARY.height,
-      shouldMaximize: false,
-      shouldFullscreen: true,
+      shouldMaximize: true,
     });
   });
 

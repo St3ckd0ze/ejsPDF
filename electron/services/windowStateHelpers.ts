@@ -22,7 +22,6 @@ export interface ResolvedWindowBounds {
   width: number;
   height: number;
   shouldMaximize: boolean;
-  shouldFullscreen: boolean;
 }
 
 const MIN_WINDOW_WIDTH = 960;
@@ -54,16 +53,15 @@ export function resolveInitialWindowBounds(
   saved: SavedWindowState | undefined,
   primaryWorkArea: DisplayRect,
   allWorkAreas: DisplayRect[],
-  startFullscreen: boolean,
+  alwaysStartMaximized: boolean,
 ): ResolvedWindowBounds {
-  if (startFullscreen) {
+  if (alwaysStartMaximized) {
     return {
       x: primaryWorkArea.x,
       y: primaryWorkArea.y,
       width: primaryWorkArea.width,
       height: primaryWorkArea.height,
-      shouldMaximize: false,
-      shouldFullscreen: true,
+      shouldMaximize: true,
     };
   }
 
@@ -80,7 +78,6 @@ export function resolveInitialWindowBounds(
       width: primaryWorkArea.width,
       height: primaryWorkArea.height,
       shouldMaximize: true,
-      shouldFullscreen: false,
     };
   }
 
@@ -97,7 +94,6 @@ export function resolveInitialWindowBounds(
       width: targetArea.width,
       height: targetArea.height,
       shouldMaximize: true,
-      shouldFullscreen: false,
     };
   }
 
@@ -112,7 +108,6 @@ export function resolveInitialWindowBounds(
       width: Math.round(saved.width),
       height: Math.round(saved.height),
       shouldMaximize: false,
-      shouldFullscreen: false,
     };
   }
 
@@ -124,7 +119,6 @@ export function resolveInitialWindowBounds(
     width: clampedW,
     height: clampedH,
     shouldMaximize: false,
-    shouldFullscreen: false,
   };
 }
 

@@ -6,7 +6,7 @@ import type { SplashStyle } from './types';
 import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
 import { stopWorkspaceWatcher } from './services/cloudSyncService';
 import { isHeicFile, loadMediaFile } from './services/mediaService';
-import { getCachedStartFullscreen, getSettings } from './services/settingsStore';
+import { getCachedStartMaximized, getSettings } from './services/settingsStore';
 import { buildTransparentSplashHtml } from './services/splashHtml';
 import {
   loadWindowStateFromFileSync,
@@ -319,19 +319,19 @@ function getWindowStateFilePath(): string {
 
 function createMainWindow(
   showImmediately = true,
-  startFullscreen = false,
+  alwaysStartMaximized = false,
 ): { win: BrowserWindow; applyWindowMode: () => void } {
   const appIcon = getAppIcon();
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
   const allWorkAreas = screen.getAllDisplays().map((d) => d.workArea);
-  const savedState = startFullscreen
+  const savedState = alwaysStartMaximized
     ? undefined
     : loadWindowStateFromFileSync(getWindowStateFilePath());
   const initial = resolveInitialWindowBounds(
     savedState,
     primaryWorkArea,
     allWorkAreas,
-    startFullscreen,
+    alwaysStartMaximized,
   );
 
   const win = new BrowserWindow({
@@ -354,7 +354,7 @@ function createMainWindow(
   });
 
   const persistWindowState = () => {
-    if (getCachedStartFullscreen() || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) {
+    if (getCachedStartMaximized() || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) {
       return;
     }
     const isMaximized = win.isMaximized();
@@ -389,9 +389,7 @@ function createMainWindow(
 
   const applyWindowMode = () => {
     if (win.isDestroyed()) return;
-    if (initial.shouldFullscreen) {
-      win.setFullScreen(true);
-    } else if (initial.shouldMaximize && process.platform !== 'darwin') {
+    if (initial.shouldMaximize && process.platform !== 'darwin') {
       win.maximize();
     }
   };
@@ -637,11 +635,11 @@ app.whenReady().then(async () => {
   initUpdaterService();
 
   const initialSettings = await getSettings().catch(() => null);
-  const startFullscreen = Boolean(initialSettings?.behavior?.startFullscreen);
+  const startMaximized = Boolean(initialSettings?.behavior?.startMaximized);
 
   const startedAt = Date.now();
   const splashWin = createSplashWindow('riot-split');
-  const { win: mainWin, applyWindowMode } = createMainWindow(false, startFullscreen);
+  const { win: mainWin, applyWindowMode } = createMainWindow(false, startMaximized);
 
   let revealed = false;
   let safetyTimer: NodeJS.Timeout | undefined;
@@ -691,7 +689,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow(true, getCachedStartFullscreen());
+      createMainWindow(true, getCachedStartMaximized());
     } else if (!mainWin.isDestroyed() && revealed) {
       mainWin.show();
     }

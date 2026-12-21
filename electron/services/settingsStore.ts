@@ -30,14 +30,14 @@ interface StoredSettingsFile {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
     splashStyle?: SplashStyle;
-    startFullscreen?: boolean;
+    startMaximized?: boolean;
   };
 }
 
-let cachedStartFullscreen = false;
+let cachedStartMaximized = false;
 
-export function getCachedStartFullscreen(): boolean {
-  return cachedStartFullscreen;
+export function getCachedStartMaximized(): boolean {
+  return cachedStartMaximized;
 }
 
 function getSettingsFilePath(): string {
@@ -74,7 +74,7 @@ function defaultStoredSettings(): StoredSettingsFile {
       stampOnQuittung: true,
       autoRenameDoneFiles: true,
       splashStyle: 'riot-split',
-      startFullscreen: false,
+      startMaximized: false,
     },
   };
 }
@@ -150,7 +150,10 @@ async function readStoredSettings(): Promise<StoredSettingsFile> {
         ...(parsed.behavior ?? {}),
         splashStyle:
           parsed.behavior?.splashStyle === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split',
-        startFullscreen: Boolean(parsed.behavior?.startFullscreen),
+        startMaximized: Boolean(
+          parsed.behavior?.startMaximized ??
+            (parsed.behavior as { startFullscreen?: boolean } | undefined)?.startFullscreen,
+        ),
       },
     };
   } catch {
@@ -197,7 +200,7 @@ async function toPublicSettings(stored: StoredSettingsFile): Promise<AppSettings
 
 export async function getSettings(): Promise<AppSettings> {
   const stored = await readStoredSettings();
-  cachedStartFullscreen = Boolean(stored.behavior.startFullscreen);
+  cachedStartMaximized = Boolean(stored.behavior.startMaximized);
   return toPublicSettings(stored);
 }
 
@@ -251,12 +254,12 @@ export async function updateSettings(payload: AppSettingsUpdatePayload): Promise
         payload.behavior?.splashStyle === 'riot-split'
           ? payload.behavior.splashStyle
           : current.behavior.splashStyle ?? 'riot-split',
-      startFullscreen:
-        payload.behavior?.startFullscreen ?? Boolean(current.behavior.startFullscreen),
+      startMaximized:
+        payload.behavior?.startMaximized ?? Boolean(current.behavior.startMaximized),
     },
   };
 
-  cachedStartFullscreen = Boolean(next.behavior.startFullscreen);
+  cachedStartMaximized = Boolean(next.behavior.startMaximized);
   await writeStoredSettings(next);
   return toPublicSettings(next);
 }

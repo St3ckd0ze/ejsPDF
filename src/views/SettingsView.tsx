@@ -73,7 +73,7 @@ interface SettingsDraft {
   model: string;
   stampOnQuittung: boolean;
   autoRenameDoneFiles: boolean;
-  startFullscreen: boolean;
+  startMaximized: boolean;
 }
 
 function readSettingsDraft(): Partial<SettingsDraft> | null {
@@ -156,8 +156,8 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const [autoRenameDoneFiles, setAutoRenameDoneFiles] = useState(
     () => initialDraft?.autoRenameDoneFiles ?? settings.behavior.autoRenameDoneFiles,
   );
-  const [startFullscreen, setStartFullscreen] = useState(
-    () => initialDraft?.startFullscreen ?? settings.behavior.startFullscreen ?? false,
+  const [startMaximized, setStartMaximized] = useState(
+    () => initialDraft?.startMaximized ?? settings.behavior.startMaximized ?? false,
   );
 
   const [saving, setSaving] = useState(false);
@@ -186,7 +186,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setApiKeyInput('');
     setStampOnQuittung(settings.behavior.stampOnQuittung);
     setAutoRenameDoneFiles(settings.behavior.autoRenameDoneFiles);
-    setStartFullscreen(settings.behavior.startFullscreen ?? false);
+    setStartMaximized(settings.behavior.startMaximized ?? false);
     setSaveFeedback(null);
     setErrorFeedback(null);
   }, [settings]);
@@ -216,9 +216,9 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setAutoRenameDoneFiles((cur) =>
       cur === prev.behavior.autoRenameDoneFiles ? settings.behavior.autoRenameDoneFiles : cur,
     );
-    const prevFull = prev.behavior.startFullscreen ?? false;
-    const nextFull = settings.behavior.startFullscreen ?? false;
-    setStartFullscreen((cur) => (cur === prevFull ? nextFull : cur));
+    const prevMax = prev.behavior.startMaximized ?? false;
+    const nextMax = settings.behavior.startMaximized ?? false;
+    setStartMaximized((cur) => (cur === prevMax ? nextMax : cur));
 
     prevSettingsRef.current = settings;
   }, [settings]);
@@ -239,7 +239,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       apiKeyInput.trim().length > 0 ||
       stampOnQuittung !== settings.behavior.stampOnQuittung ||
       autoRenameDoneFiles !== settings.behavior.autoRenameDoneFiles ||
-      startFullscreen !== (settings.behavior.startFullscreen ?? false),
+      startMaximized !== (settings.behavior.startMaximized ?? false),
     [
       address,
       apiKeyInput,
@@ -256,7 +256,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       rootDir,
       settings,
       stampOnQuittung,
-      startFullscreen,
+      startMaximized,
     ],
   );
 
@@ -283,7 +283,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         model,
         stampOnQuittung,
         autoRenameDoneFiles,
-        startFullscreen,
+        startMaximized,
       });
     } else {
       clearSettingsDraft();
@@ -303,7 +303,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
-    startFullscreen,
+    startMaximized,
     toast,
   ]);
 
@@ -339,7 +339,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
           stampOnQuittung,
           autoRenameDoneFiles,
           splashStyle: 'riot-split',
-          startFullscreen,
+          startMaximized,
         },
       });
       clearSettingsDraft();
@@ -375,7 +375,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     provider,
     rootDir,
     stampOnQuittung,
-    startFullscreen,
+    startMaximized,
     toast,
   ]);
 
@@ -484,7 +484,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
 
   return (
     <form onSubmit={handleSave} className="mx-auto max-w-4xl space-y-6 pb-8">
-      <div className="sticky top-0 z-20 -mx-6 -mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-slate-50/95 px-6 py-4 backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-950/95">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Einstellungen
@@ -991,18 +991,18 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
             <input
               type="checkbox"
-              checked={startFullscreen}
-              onChange={(e) => setStartFullscreen(e.target.checked)}
+              checked={startMaximized}
+              onChange={(e) => setStartMaximized(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
             />
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                Immer im Vollbild starten
+                Immer maximiert starten
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Öffnet ejsPDF beim Start direkt im Vollbildmodus und merkt sich keine manuelle
-                Fenstergröße. Ist diese Option aus, startet das Fenster standardmäßig
-                bildschirmfüllend (ohne Vollbild) und merkt sich beim Schließen deine letzte Größe.
+                Öffnet ejsPDF beim Start immer bildschirmfüllend (maximiert, ohne Vollbildmodus)
+                und merkt sich keine kleinere Fenstergröße. Ist diese Option aus, merkt sich die
+                App beim Schließen deine letzte Fenstergröße.
               </p>
             </div>
           </label>
