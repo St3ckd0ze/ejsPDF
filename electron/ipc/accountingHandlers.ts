@@ -36,6 +36,13 @@ import {
   restoreTrashItem,
 } from '../services/trashService';
 import {
+  getCloudSyncStatus,
+  launchNextcloudApp,
+  startWorkspaceWatcher,
+  stopWorkspaceWatcher,
+  syncCloudWorkspace,
+} from '../services/cloudSyncService';
+import {
   getDecryptedApiKey,
   getSettings,
   removeSignaturePng,
@@ -66,12 +73,33 @@ const electronFetch: typeof fetch = (input, init) =>
     init as Parameters<typeof net.fetch>[1],
   );
 
-export function registerAccountingIpcHandlers(): void {
-  ipcMain.handle('settings:get', async () => getSettings());
+function syncWatcherToRootDir(rootDir: string): void {
+  const trimmed = rootDir.trim();
+  if (!trimmed) {
+    stopWorkspaceWatcher();
+    return;
+  }
+  startWorkspaceWatcher(trimmed, (payload) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send('accounting:workspace-fs-changed', payload);
+      }
+    }
+  });
+}
 
-  ipcMain.handle('settings:update', async (_event, payload: AppSettingsUpdatePayload) =>
-    updateSettings(payload),
-  );
+export function registerAccountingIpcHandlers(): void {
+  ipcMain.handle('settings:get', async () => {
+    const settings = await getSettings();
+    syncWatcherToRootDir(settings.rootDir);
+    return settings;
+  });
+
+  ipcMain.handle('settings:update', async (_event, payload: AppSettingsUpdatePayload) => {
+    const updated = await updateSettings(payload);
+    syncWatcherToRootDir(updated.rootDir);
+    return updated;
+  });
 
   ipcMain.handle('settings:pick-root-dir', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
@@ -134,6 +162,7 @@ export function registerAccountingIpcHandlers(): void {
   ipcMain.handle('accounting:scan-workspace', async (_event, customRootDir?: string) => {
     const settings = await getSettings();
     const targetRoot = customRootDir?.trim() || settings.rootDir;
+    syncWatcherToRootDir(targetRoot);
     const scan = await scanWorkspace(
       targetRoot,
       settings.outputDirRoot,
@@ -144,6 +173,21 @@ export function registerAccountingIpcHandlers(): void {
     }
     return scan;
   });
+
+  ipcMain.handle('accounting:get-cloud-sync-status', async (_event, customRootDir?: string) => {
+    const settings = await getSettings();
+    const targetRoot = customRootDir?.trim() || settings.rootDir;
+    return getCloudSyncStatus(targetRoot);
+  });
+
+  ipcMain.handle('accounting:sync-cloud-workspace', async (_event, customRootDir?: string) => {
+    const settings = await getSettings();
+    const targetRoot = customRootDir?.trim() || settings.rootDir;
+    syncWatcherToRootDir(targetRoot);
+    return syncCloudWorkspace(targetRoot);
+  });
+
+  ipcMain.handle('accounting:launch-nextcloud', async () => launchNextcloudApp());
 
   ipcMain.handle(
     'accounting:create-category',

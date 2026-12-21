@@ -24,6 +24,8 @@ ejsPDF/
 │       ├── metaStore.ts      # Atomare `.abrechnung_meta.json` Persistenz + SHA-256 + Barvorschuss
 │       ├── costCenterRegistryService.ts # Versteckte `.kostenstellen.json` Verwaltung & Auto-Sync
 │       ├── workspaceService.ts # Nextcloud-Ordnerscanner (<Jahr> - <KSt>, BAAB/BAVO/Andere Ausgaben)
+│       ├── cloudSyncService.ts # Stiller lokaler Nextcloud-/FileProvider-Sync, Konflikterkennung & fs.watch
+│       ├── splashHtml.ts     # Transparenter 2-Fenster-Launch-Splash (Riot-Style Split & Kinetic Ring)
 │       ├── trashService.ts   # App-Papierkorb (_Papierkorb/ & .trash_index.json)
 │       ├── settingsStore.ts  # Lokale Settings + `safeStorage`-API-Key + Unterschrift-PNG
 │       ├── aiTestService.ts  # Verbindungstest & gerankte Live-Modellsuche (ohne omni/preview)
@@ -85,7 +87,7 @@ ejsPDF/
 
 ### `window.accountingApi` (Abrechnungs-Suite)
 - **Einstellungen:** `settings:get`, `settings:update`, `settings:pick-root-dir`, `settings:pick-output-dir-root`, `settings:pick-signature`, `settings:remove-signature`, `settings:test-ai`, `settings:list-ai-models`
-- **Workspace, Papierkorb, Kostenstellen & Belege:** `accounting:scan-workspace`, `accounting:create-category`, `accounting:delete-category`, `accounting:create-project`, `accounting:create-year`, `accounting:update-year-cost-center`, `accounting:update-year-advance`, `accounting:get-cost-centers`, `accounting:save-cost-centers`, `accounting:rename-receipt`, `accounting:move-receipt`, `accounting:delete-receipt`, `accounting:set-receipt-status`, `accounting:pick-receipt-files`, `accounting:add-files`, `accounting:load-media`, `accounting:update-receipts-meta`, `accounting:extract-receipt-ai`, `accounting:extract-receipts-batch-ai`, `accounting:export-billing`, `accounting:list-billing-history`, `accounting:undo-billing`, `accounting:list-trash`, `accounting:restore-trash-item`, `accounting:purge-trash-item`, `accounting:empty-trash`
+- **Workspace, Papierkorb, Kostenstellen & Belege:** `accounting:scan-workspace`, `accounting:get-cloud-sync-status`, `accounting:sync-cloud-workspace`, `accounting:launch-nextcloud`, Event `accounting:workspace-fs-changed`, `accounting:create-category`, `accounting:delete-category`, `accounting:create-project`, `accounting:create-year`, `accounting:update-year-cost-center`, `accounting:update-year-advance`, `accounting:get-cost-centers`, `accounting:save-cost-centers`, `accounting:rename-receipt`, `accounting:move-receipt`, `accounting:delete-receipt`, `accounting:set-receipt-status`, `accounting:pick-receipt-files`, `accounting:add-files`, `accounting:load-media`, `accounting:update-receipts-meta`, `accounting:extract-receipt-ai`, `accounting:extract-receipts-batch-ai`, `accounting:export-billing`, `accounting:list-billing-history`, `accounting:undo-billing`, `accounting:list-trash`, `accounting:restore-trash-item`, `accounting:purge-trash-item`, `accounting:empty-trash`
 
 ### `window.updaterApi` (Updates & Version)
 - `updater:get-state`, `updater:check`, `updater:download`, `updater:install`, `updater:open-release-page`, Event `updater:status-changed`

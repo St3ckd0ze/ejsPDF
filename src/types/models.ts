@@ -1,3 +1,5 @@
+import type { SplashStyle } from './accounting';
+
 export type FileType = 'pdf' | 'image';
 
 export type PageRotation = 0 | 90 | 180 | 270;
@@ -99,4 +101,6 @@ export interface EjsDesktopApi {
   openPath: (targetPath: string) => Promise<string>;
   showInFolder: (targetPath: string) => Promise<void>;
   getPathForFile: (file: File) => string;
+  notifyAppReady: () => void;
+  previewSplash: (style: SplashStyle) => Promise<void>;
 }

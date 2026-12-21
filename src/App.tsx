@@ -13,6 +13,7 @@ import type {
   AppSettings,
   BillingHistoryEntry,
   BillingSession,
+  CloudSyncStatus,
   CostCenterEntry,
   CreateProjectInput,
   CreateYearInput,
@@ -29,13 +30,17 @@ import {
   createAccountingYear,
   deleteAccountingCategory,
   getAppSettings,
+  getCloudSyncStatus,
   getCostCenterRegistry,
   hasAccountingDesktopApi,
+  launchNextcloudApp,
   listAppTrash,
   listBillingHistory,
   pickWorkspaceRootDir,
   saveCostCenterRegistry,
   scanAccountingWorkspace,
+  subscribeToWorkspaceFsChanges,
+  syncCloudWorkspace,
   undoBillingExport,
   updateAppSettings,
 } from './services/accountingBridge';
@@ -137,6 +142,8 @@ export default function App() {
   const [costCenterEntries, setCostCenterEntries] = useState<CostCenterEntry[]>([]);
   const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
   const [billingHistory, setBillingHistory] = useState<BillingHistoryEntry[]>([]);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus | null>(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
 
   const [bootPhase, setBootPhase] = useState<BootPhase>('booting');
@@ -197,6 +204,20 @@ export default function App() {
     }
   }, []);
 
+  const refreshCloudSyncStatus = useCallback(async (customRootDir?: string) => {
+    try {
+      const status = await getCloudSyncStatus(customRootDir);
+      if (status) {
+        setCloudSyncStatus((prev) => ({
+          ...status,
+          lastSyncedAt: status.lastSyncedAt ?? prev?.lastSyncedAt,
+        }));
+      }
+    } catch {
+      // Cloud-Status-Fehler blockieren nie die App-Nutzung
+    }
+  }, []);
+
   const triggerAutoRefresh = useCallback(
     (minIntervalMs = 2000) => {
       if (!settings.rootDir || scanningInFlightRef.current) return;
@@ -205,6 +226,17 @@ export default function App() {
     },
     [refreshWorkspace, settings.rootDir],
   );
+
+  useEffect(() => {
+    const unsubscribeFs = subscribeToWorkspaceFsChanges(() => {
+      if (activeBillingSession || activeNav === 'settings') return;
+      triggerAutoRefresh(1000);
+      if (settings.rootDir) {
+        void refreshCloudSyncStatus(settings.rootDir);
+      }
+    });
+    return unsubscribeFs;
+  }, [activeBillingSession, activeNav, refreshCloudSyncStatus, settings.rootDir, triggerAutoRefresh]);
 
   useEffect(() => {
     const handleFocus = () => {
@@ -246,9 +278,13 @@ export default function App() {
         if (loaded.rootDir) {
           setBootProgress(55);
           setBootStatus('Lese Abrechnungsordner ein…');
-          await refreshWorkspace(loaded.rootDir).catch(() => {});
+          await Promise.all([
+            refreshWorkspace(loaded.rootDir).catch(() => {}),
+            refreshCloudSyncStatus(loaded.rootDir),
+          ]);
         }
       } finally {
+        window.ejsApi?.notifyAppReady();
         if (!cancelled) {
           setBootProgress(100);
           setBootStatus('Bereit');
@@ -280,14 +316,18 @@ export default function App() {
       if (doneTimer !== undefined) window.clearTimeout(doneTimer);
       unsubscribe();
     };
-  }, [refreshWorkspace]);
+  }, [refreshCloudSyncStatus, refreshWorkspace]);
 
   const handleSettingsUpdated = async (next: AppSettings) => {
     setSettings(next);
     if (next.rootDir) {
-      await refreshWorkspace(next.rootDir);
+      await Promise.all([
+        refreshWorkspace(next.rootDir),
+        refreshCloudSyncStatus(next.rootDir),
+      ]);
     } else {
       setWorkspace(INITIAL_WORKSPACE);
+      setCloudSyncStatus(null);
     }
   };
 
@@ -369,6 +409,62 @@ export default function App() {
     return res;
   };
 
+  const handleActiveSyncAndRefresh = useCallback(async () => {
+    if (!settings.rootDir) {
+      await refreshWorkspace();
+      return;
+    }
+
+    if (cloudSyncStatus?.isNextcloudFolder && hasAccountingDesktopApi()) {
+      setIsCloudSyncing(true);
+      try {
+        const res = await syncCloudWorkspace(settings.rootDir);
+        setCloudSyncStatus(res.status);
+        await refreshWorkspace(settings.rootDir);
+        if (res.materializedCount > 0) {
+          toast.success(
+            `${res.materializedCount} Cloud-Datei(en) aktualisiert & Ordner neu eingelesen.`,
+          );
+        }
+        if (res.status.conflictFiles.length > 0) {
+          toast.warning(
+            `${res.status.conflictFiles.length} Konfliktdatei(en) im Nextcloud-Ordner erkannt.`,
+            'Sync-Konflikt',
+          );
+        }
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : 'Ordner konnte nicht aktualisiert werden.',
+        );
+        await refreshWorkspace(settings.rootDir);
+      } finally {
+        setIsCloudSyncing(false);
+      }
+      return;
+    }
+
+    await Promise.all([
+      refreshWorkspace(settings.rootDir),
+      refreshCloudSyncStatus(settings.rootDir),
+    ]);
+  }, [cloudSyncStatus?.isNextcloudFolder, refreshCloudSyncStatus, refreshWorkspace, settings.rootDir, toast]);
+
+  const handleLaunchNextcloud = useCallback(async () => {
+    const res = await launchNextcloudApp();
+    if (res.ok) {
+      toast.info(res.message);
+      window.setTimeout(() => {
+        if (settings.rootDir) {
+          void refreshCloudSyncStatus(settings.rootDir);
+        }
+      }, 3000);
+    } else {
+      toast.error(res.message, 'Nextcloud');
+    }
+  }, [refreshCloudSyncStatus, settings.rootDir, toast]);
+
   const handleCheckUpdates = async () => {
     setUpdateBannerDismissed(false);
     const next = await checkForAppUpdates();
@@ -400,31 +496,37 @@ export default function App() {
       updateState.phase === 'not-available' ||
       updateState.phase === 'error');
 
+  const useInWindowSplash = !window.ejsApi?.isElectron;
+
   return (
     <>
-      <StartupSplash
-        phase={bootPhase}
-        progress={bootProgress}
-        statusText={bootStatus}
-        version={updateState.currentVersion}
-      />
+      {useInWindowSplash && (
+        <StartupSplash
+          phase={bootPhase}
+          progress={bootProgress}
+          statusText={bootStatus}
+          version={updateState.currentVersion}
+        />
+      )}
       <div
-        aria-hidden={bootPhase !== 'done'}
+        aria-hidden={useInWindowSplash && bootPhase !== 'done'}
         className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
       >
-      <Sidebar
-        activeNav={activeNav}
-        onSelectNav={handleSelectNav}
-        openBaabCount={workspace.summary.totalOpenBaab}
-        trashCount={trashItems.length}
-        isScanning={isScanning}
-        onRefreshWorkspace={() => void refreshWorkspace(settings.rootDir)}
-        updateState={updateState}
-        onCheckUpdates={() => void handleCheckUpdates()}
-        darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode((d) => !d)}
-        hasRootDir={Boolean(settings.rootDir)}
-      />
+        <Sidebar
+          activeNav={activeNav}
+          onSelectNav={handleSelectNav}
+          openBaabCount={workspace.summary.totalOpenBaab}
+          trashCount={trashItems.length}
+          isScanning={isScanning}
+          onRefreshWorkspace={() => void handleActiveSyncAndRefresh()}
+          updateState={updateState}
+          onCheckUpdates={() => void handleCheckUpdates()}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((d) => !d)}
+          hasRootDir={Boolean(settings.rootDir)}
+          cloudSyncStatus={cloudSyncStatus}
+          isCloudSyncing={isCloudSyncing}
+        />
 
       <main className="flex-1 overflow-y-auto px-6 py-6">
         <div className={activeBillingSession ? 'mx-auto max-w-[1480px]' : 'mx-auto max-w-6xl'}>
@@ -526,6 +628,10 @@ export default function App() {
               settings={settings}
               workspace={workspace}
               isScanning={isScanning}
+              cloudSyncStatus={cloudSyncStatus}
+              isCloudSyncing={isCloudSyncing}
+              onActiveSync={() => void handleActiveSyncAndRefresh()}
+              onLaunchNextcloud={() => void handleLaunchNextcloud()}
               billingHistory={billingHistory}
               onUndoBilling={handleUndoBilling}
               hasDesktopApi={hasAccountingDesktopApi()}

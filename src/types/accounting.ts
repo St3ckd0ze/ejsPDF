@@ -175,6 +175,8 @@ export interface WorkspaceScanResult {
   };
 }
 
+export type SplashStyle = 'riot-split' | 'kinetic-ring';
+
 export interface AppSettings {
   rootDir: string;
   outputDirRoot: string;
@@ -201,6 +203,7 @@ export interface AppSettings {
   behavior: {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
+    splashStyle?: SplashStyle;
   };
 }
 
@@ -227,6 +230,7 @@ export interface AppSettingsUpdatePayload {
   behavior?: {
     stampOnQuittung?: boolean;
     autoRenameDoneFiles?: boolean;
+    splashStyle?: SplashStyle;
   };
 }
 
@@ -491,4 +495,39 @@ export interface AccountingDesktopApi {
   exportBilling: (req: BillingExportRequest) => Promise<BillingExportResult>;
   listBillingHistory: () => Promise<BillingHistoryEntry[]>;
   undoBillingExport: (historyId: string) => Promise<UndoBillingResult>;
+  getCloudSyncStatus: (rootDir?: string) => Promise<CloudSyncStatus>;
+  syncCloudWorkspace: (rootDir?: string) => Promise<CloudSyncActionResult>;
+  launchNextcloudApp: () => Promise<{ ok: boolean; message: string }>;
+  onWorkspaceFsChanged: (
+    callback: (payload: { rootDir: string; changedAt: string }) => void,
+  ) => () => void;
+}
+
+export type CloudSyncProvider = 'macos-fileprovider' | 'windows-nextcloud' | 'local';
+
+export interface CloudSyncStatus {
+  rootDir: string;
+  exists: boolean;
+  provider: CloudSyncProvider;
+  isNextcloudFolder: boolean;
+  nextcloudAppRunning: boolean | null;
+  syncPaused: boolean;
+  isUploading: boolean;
+  isDownloading: boolean;
+  hasUnresolvedConflicts: boolean;
+  keepDownloaded: boolean | null;
+  recursivelyDownloaded: boolean | null;
+  mostRecentDownloaded: boolean | null;
+  datalessFileCount: number;
+  conflictFiles: string[];
+  checkedAt: string;
+  lastSyncedAt?: string;
+}
+
+export interface CloudSyncActionResult {
+  status: CloudSyncStatus;
+  enumeratedDirs: number;
+  materializedCount: number;
+  failedMaterializeCount: number;
+  durationMs: number;
 }

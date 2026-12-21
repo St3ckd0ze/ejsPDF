@@ -1,8 +1,13 @@
 import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { readFileSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import type { SplashStyle } from './types';
 import { registerAccountingIpcHandlers } from './ipc/accountingHandlers';
+import { stopWorkspaceWatcher } from './services/cloudSyncService';
 import { isHeicFile, loadMediaFile } from './services/mediaService';
+import { getSettings } from './services/settingsStore';
+import { buildTransparentSplashHtml } from './services/splashHtml';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -150,6 +155,60 @@ function getAppIcon() {
   return img.isEmpty() ? undefined : img;
 }
 
+let cachedSplashLogoUrl: string | null = null;
+function getSplashLogoDataUrl(): string {
+  if (cachedSplashLogoUrl !== null) return cachedSplashLogoUrl;
+  try {
+    const iconPath = path.join(__dirname, '../build/icon.png');
+    const buf = readFileSync(iconPath);
+    cachedSplashLogoUrl = `data:image/png;base64,${buf.toString('base64')}`;
+  } catch {
+    cachedSplashLogoUrl = '';
+  }
+  return cachedSplashLogoUrl;
+}
+
+function createSplashWindow(style: SplashStyle): BrowserWindow {
+  const splash = new BrowserWindow({
+    width: 540,
+    height: 320,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    backgroundColor: '#00000000',
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  const html = buildTransparentSplashHtml({
+    style,
+    logoDataUrl: getSplashLogoDataUrl(),
+    version: app.getVersion(),
+  });
+  void splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  splash.once('ready-to-show', () => {
+    if (!splash.isDestroyed()) {
+      splash.center();
+      splash.showInactive();
+    }
+  });
+  return splash;
+}
+
+let activePreviewSplash: BrowserWindow | null = null;
+let onAppReadyCallback: (() => void) | null = null;
+
 function adjustWindowZoom(
   win: BrowserWindow | null | undefined,
   action: 'in' | 'out' | 'reset',
@@ -242,7 +301,7 @@ function setupApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createMainWindow(): BrowserWindow {
+function createMainWindow(showImmediately = true): BrowserWindow {
   const appIcon = getAppIcon();
   const win = new BrowserWindow({
     width: 1380,
@@ -252,6 +311,7 @@ function createMainWindow(): BrowserWindow {
     title: 'ejsPDF',
     icon: appIcon,
     backgroundColor: '#0f172a',
+    show: showImmediately,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -457,9 +517,38 @@ function registerIpcHandlers(): void {
   ipcMain.handle('updater:download', async () => downloadUpdate());
   ipcMain.handle('updater:install', async () => installUpdate());
   ipcMain.handle('updater:open-release-page', async () => openReleasePage());
+
+  ipcMain.on('ejs:app-ready', () => {
+    onAppReadyCallback?.();
+  });
+
+  ipcMain.handle('ejs:preview-splash', async (_event, style: SplashStyle) => {
+    if (activePreviewSplash && !activePreviewSplash.isDestroyed()) {
+      activePreviewSplash.close();
+      activePreviewSplash = null;
+    }
+    const safeStyle: SplashStyle = style === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split';
+    const previewWin = createSplashWindow(safeStyle);
+    activePreviewSplash = previewWin;
+
+    setTimeout(() => {
+      if (previewWin.isDestroyed()) return;
+      void previewWin.webContents
+        .executeJavaScript("document.body.classList.add('is-exiting')")
+        .catch(() => {});
+      setTimeout(() => {
+        if (!previewWin.isDestroyed()) {
+          previewWin.close();
+        }
+        if (activePreviewSplash === previewWin) {
+          activePreviewSplash = null;
+        }
+      }, 260);
+    }, 2100);
+  });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   const dockIcon = getAppIcon();
   if (process.platform === 'darwin' && dockIcon) {
     app.dock?.setIcon(dockIcon);
@@ -491,11 +580,65 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   registerAccountingIpcHandlers();
   initUpdaterService();
-  createMainWindow();
+
+  const initialSettings = await getSettings().catch(() => null);
+  const splashStyle: SplashStyle =
+    initialSettings?.behavior?.splashStyle === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split';
+
+  const startedAt = Date.now();
+  const splashWin = createSplashWindow(splashStyle);
+  const mainWin = createMainWindow(false);
+
+  let revealed = false;
+  let safetyTimer: NodeJS.Timeout | undefined;
+  let minDwellTimer: NodeJS.Timeout | undefined;
+
+  const revealMainWindow = () => {
+    if (revealed) return;
+    revealed = true;
+    onAppReadyCallback = null;
+    if (safetyTimer) clearTimeout(safetyTimer);
+    if (minDwellTimer) clearTimeout(minDwellTimer);
+
+    const finalize = () => {
+      if (!splashWin.isDestroyed()) {
+        splashWin.close();
+      }
+      if (!mainWin.isDestroyed()) {
+        mainWin.show();
+        mainWin.focus();
+      }
+    };
+
+    if (!splashWin.isDestroyed()) {
+      void splashWin.webContents
+        .executeJavaScript("document.body.classList.add('is-exiting')")
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(finalize, 240);
+        });
+    } else {
+      finalize();
+    }
+  };
+
+  onAppReadyCallback = () => {
+    const elapsed = Date.now() - startedAt;
+    const remaining = Math.max(0, 1550 - elapsed);
+    if (remaining === 0) {
+      revealMainWindow();
+    } else if (!minDwellTimer) {
+      minDwellTimer = setTimeout(revealMainWindow, remaining);
+    }
+  };
+
+  safetyTimer = setTimeout(revealMainWindow, 6500);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
+      createMainWindow(true);
+    } else if (!mainWin.isDestroyed() && revealed) {
+      mainWin.show();
     }
   });
 });
@@ -504,4 +647,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+app.on('will-quit', () => {
+  stopWorkspaceWatcher();
 });

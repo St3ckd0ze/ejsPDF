@@ -1,7 +1,7 @@
 import { app, safeStorage } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { AiProvider, AppSettings, AppSettingsUpdatePayload } from '../types';
+import type { AiProvider, AppSettings, AppSettingsUpdatePayload, SplashStyle } from '../types';
 
 interface StoredSettingsFile {
   rootDir: string;
@@ -29,6 +29,7 @@ interface StoredSettingsFile {
   behavior: {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
+    splashStyle?: SplashStyle;
   };
 }
 
@@ -65,6 +66,7 @@ function defaultStoredSettings(): StoredSettingsFile {
     behavior: {
       stampOnQuittung: true,
       autoRenameDoneFiles: true,
+      splashStyle: 'riot-split',
     },
   };
 }
@@ -138,6 +140,8 @@ async function readStoredSettings(): Promise<StoredSettingsFile> {
       behavior: {
         ...defaults.behavior,
         ...(parsed.behavior ?? {}),
+        splashStyle:
+          parsed.behavior?.splashStyle === 'kinetic-ring' ? 'kinetic-ring' : 'riot-split',
       },
     };
   } catch {
@@ -232,6 +236,11 @@ export async function updateSettings(payload: AppSettingsUpdatePayload): Promise
         payload.behavior?.stampOnQuittung ?? current.behavior.stampOnQuittung,
       autoRenameDoneFiles:
         payload.behavior?.autoRenameDoneFiles ?? current.behavior.autoRenameDoneFiles,
+      splashStyle:
+        payload.behavior?.splashStyle === 'kinetic-ring' ||
+        payload.behavior?.splashStyle === 'riot-split'
+          ? payload.behavior.splashStyle
+          : current.behavior.splashStyle ?? 'riot-split',
     },
   };
 

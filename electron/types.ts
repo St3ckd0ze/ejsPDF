@@ -175,6 +175,8 @@ export interface WorkspaceScanResult {
   };
 }
 
+export type SplashStyle = 'riot-split' | 'kinetic-ring';
+
 export interface AppSettings {
   rootDir: string;
   outputDirRoot: string;
@@ -201,6 +203,7 @@ export interface AppSettings {
   behavior: {
     stampOnQuittung: boolean;
     autoRenameDoneFiles: boolean;
+    splashStyle?: SplashStyle;
   };
 }
 
@@ -227,6 +230,7 @@ export interface AppSettingsUpdatePayload {
   behavior?: {
     stampOnQuittung?: boolean;
     autoRenameDoneFiles?: boolean;
+    splashStyle?: SplashStyle;
   };
 }
 
@@ -452,4 +456,33 @@ export interface AppUpdateState {
   bytesPerSecond?: number;
   message?: string;
   checkedAt?: string;
+}
+
+export type CloudSyncProvider = 'macos-fileprovider' | 'windows-nextcloud' | 'local';
+
+export interface CloudSyncStatus {
+  rootDir: string;
+  exists: boolean;
+  provider: CloudSyncProvider;
+  isNextcloudFolder: boolean;
+  nextcloudAppRunning: boolean | null;
+  syncPaused: boolean;
+  isUploading: boolean;
+  isDownloading: boolean;
+  hasUnresolvedConflicts: boolean;
+  keepDownloaded: boolean | null;
+  recursivelyDownloaded: boolean | null;
+  mostRecentDownloaded: boolean | null;
+  datalessFileCount: number;
+  conflictFiles: string[];
+  checkedAt: string;
+  lastSyncedAt?: string;
+}
+
+export interface CloudSyncActionResult {
+  status: CloudSyncStatus;
+  enumeratedDirs: number;
+  materializedCount: number;
+  failedMaterializeCount: number;
+  durationMs: number;
 }

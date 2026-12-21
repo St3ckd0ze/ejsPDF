@@ -22,6 +22,10 @@ contextBridge.exposeInMainWorld('ejsApi', {
       return '';
     }
   },
+  notifyAppReady: () => {
+    ipcRenderer.send('ejs:app-ready');
+  },
+  previewSplash: (style: string) => ipcRenderer.invoke('ejs:preview-splash', style),
 });
 
 contextBridge.exposeInMainWorld('accountingApi', {
@@ -71,6 +75,23 @@ contextBridge.exposeInMainWorld('accountingApi', {
   exportBilling: (req: unknown) => ipcRenderer.invoke('accounting:export-billing', req),
   listBillingHistory: () => ipcRenderer.invoke('accounting:list-billing-history'),
   undoBillingExport: (historyId: string) => ipcRenderer.invoke('accounting:undo-billing', historyId),
+  getCloudSyncStatus: (rootDir?: string) =>
+    ipcRenderer.invoke('accounting:get-cloud-sync-status', rootDir),
+  syncCloudWorkspace: (rootDir?: string) =>
+    ipcRenderer.invoke('accounting:sync-cloud-workspace', rootDir),
+  launchNextcloudApp: () => ipcRenderer.invoke('accounting:launch-nextcloud'),
+  onWorkspaceFsChanged: (
+    callback: (payload: { rootDir: string; changedAt: string }) => void,
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { rootDir: string; changedAt: string },
+    ) => callback(payload);
+    ipcRenderer.on('accounting:workspace-fs-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('accounting:workspace-fs-changed', listener);
+    };
+  },
 });
 
 contextBridge.exposeInMainWorld('updaterApi', {

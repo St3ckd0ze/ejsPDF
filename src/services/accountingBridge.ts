@@ -10,6 +10,8 @@ import type {
   BillingExportResult,
   BillingHistoryEntry,
   CategoryName,
+  CloudSyncActionResult,
+  CloudSyncStatus,
   CostCenterEntry,
   CreateProjectInput,
   CreateYearInput,
@@ -267,4 +269,30 @@ export async function listBillingHistory(): Promise<BillingHistoryEntry[]> {
 
 export async function undoBillingExport(historyId: string): Promise<UndoBillingResult> {
   return requireAccountingApi().undoBillingExport(historyId);
+}
+
+export async function getCloudSyncStatus(rootDir?: string): Promise<CloudSyncStatus | null> {
+  if (!window.accountingApi) return null;
+  return window.accountingApi.getCloudSyncStatus(rootDir);
+}
+
+export async function syncCloudWorkspace(rootDir?: string): Promise<CloudSyncActionResult> {
+  return requireAccountingApi().syncCloudWorkspace(rootDir);
+}
+
+export async function launchNextcloudApp(): Promise<{ ok: boolean; message: string }> {
+  if (!window.accountingApi) {
+    return {
+      ok: false,
+      message: 'Diese Funktion benötigt die Desktop-App (Electron).',
+    };
+  }
+  return window.accountingApi.launchNextcloudApp();
+}
+
+export function subscribeToWorkspaceFsChanges(
+  callback: (payload: { rootDir: string; changedAt: string }) => void,
+): () => void {
+  if (!window.accountingApi) return () => {};
+  return window.accountingApi.onWorkspaceFsChanged(callback);
 }

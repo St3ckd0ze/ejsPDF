@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import clsx from 'clsx';
+import type { CloudSyncStatus } from '../../types/accounting';
 import type { AppUpdateState } from '../../types/updater';
 import ejsLogoUrl from '../../assets/ejs-logo.png';
 
@@ -35,6 +36,8 @@ interface SidebarProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   hasRootDir: boolean;
+  cloudSyncStatus?: CloudSyncStatus | null;
+  isCloudSyncing?: boolean;
 }
 
 export function Sidebar({
@@ -49,6 +52,8 @@ export function Sidebar({
   darkMode,
   onToggleDarkMode,
   hasRootDir,
+  cloudSyncStatus,
+  isCloudSyncing = false,
 }: SidebarProps) {
   const navItems: {
     id: NavSection;
@@ -180,17 +185,43 @@ export function Sidebar({
 
       {/* Footer-Aktionen */}
       <div className="space-y-2 border-t border-slate-100 p-3 dark:border-slate-800">
-        {hasRootDir && (
-          <button
-            type="button"
-            onClick={onRefreshWorkspace}
-            disabled={isScanning}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <RefreshCw className={clsx('h-3.5 w-3.5', isScanning && 'animate-spin')} />
-            <span>{isScanning ? 'Scanne Ordner...' : 'Ordner neu einlesen'}</span>
-          </button>
-        )}
+        {hasRootDir && (() => {
+          const hasCloudIssue = Boolean(
+            cloudSyncStatus?.isNextcloudFolder &&
+              (cloudSyncStatus.conflictFiles.length > 0 ||
+                cloudSyncStatus.nextcloudAppRunning === false ||
+                cloudSyncStatus.syncPaused),
+          );
+          const busy = isScanning || isCloudSyncing;
+          return (
+            <button
+              type="button"
+              onClick={onRefreshWorkspace}
+              disabled={busy}
+              title={
+                cloudSyncStatus?.conflictFiles.length
+                  ? `${cloudSyncStatus.conflictFiles.length} Nextcloud-Konflikt(e) erkannt`
+                  : cloudSyncStatus?.nextcloudAppRunning === false
+                    ? 'Nextcloud-App läuft aktuell nicht'
+                    : cloudSyncStatus?.syncPaused
+                      ? 'Nextcloud-Sync ist pausiert'
+                      : 'Ordner neu einlesen'
+              }
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <RefreshCw className={clsx('h-3.5 w-3.5 shrink-0', busy && 'animate-spin')} />
+              <span>{busy ? 'Aktualisiere...' : 'Ordner neu einlesen'}</span>
+              {hasCloudIssue && !busy && (
+                <span
+                  className={clsx(
+                    'h-2 w-2 shrink-0 rounded-full',
+                    cloudSyncStatus?.conflictFiles.length ? 'bg-rose-500' : 'bg-amber-500',
+                  )}
+                />
+              )}
+            </button>
+          );
+        })()}
 
         <button
           type="button"

@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   Bot,
   CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
+  Cloud,
   ExternalLink,
   FolderOpen,
   FolderPlus,
@@ -15,6 +17,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  RefreshCw,
   Search,
   Settings,
   Trash2,
@@ -27,6 +30,7 @@ import type {
   BillingHistoryEntry,
   BillingSession,
   CategoryName,
+  CloudSyncStatus,
   ReceiptMetaPatch,
   ScannedProjectNode,
   ScannedReceiptItem,
@@ -49,6 +53,10 @@ interface DashboardViewProps {
   settings: AppSettings;
   workspace: WorkspaceScanResult;
   isScanning?: boolean;
+  cloudSyncStatus?: CloudSyncStatus | null;
+  isCloudSyncing?: boolean;
+  onActiveSync?: () => void;
+  onLaunchNextcloud?: () => void;
   billingHistory: BillingHistoryEntry[];
   onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   hasDesktopApi: boolean;
@@ -69,6 +77,10 @@ export function DashboardView({
   settings,
   workspace,
   isScanning = false,
+  cloudSyncStatus,
+  isCloudSyncing = false,
+  onActiveSync,
+  onLaunchNextcloud,
   billingHistory,
   onUndoBilling,
   hasDesktopApi,
@@ -102,6 +114,13 @@ export function DashboardView({
     label: string;
   } | null>(null);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [dismissedKeepDownloadedTip, setDismissedKeepDownloadedTip] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('ejspdf-dismiss-keep-downloaded-tip') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [scanError, setScanError] = useState<string | null>(null);
   const cancelScanRef = useRef(false);
 
@@ -874,6 +893,130 @@ export function DashboardView({
           {scanError}
         </div>
       )}
+
+      {/* Dezente Nextcloud-Hinweise (nur bei Konflikt, pausierter/beendeter App oder Tipp) */}
+      {cloudSyncStatus && cloudSyncStatus.conflictFiles.length > 0 && (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div className="min-w-0 space-y-1">
+              <p className="font-bold">
+                {cloudSyncStatus.conflictFiles.length} Nextcloud-Konfliktdatei
+                {cloudSyncStatus.conflictFiles.length === 1 ? '' : 'en'} erkannt
+              </p>
+              <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                Bitte kurz prüfen, welche Version aktuell ist:
+              </p>
+              <ul className="space-y-0.5 text-[11px]">
+                {cloudSyncStatus.conflictFiles.slice(0, 3).map((file) => (
+                  <li key={file} className="truncate">
+                    <code>{file}</code>
+                  </li>
+                ))}
+                {cloudSyncStatus.conflictFiles.length > 3 && (
+                  <li className="opacity-75">
+                    … und {cloudSyncStatus.conflictFiles.length - 3} weitere
+                  </li>
+                )}
+              </ul>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void openFolderInExplorer(settings.rootDir)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-200"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>Im Ordner zeigen</span>
+          </button>
+        </div>
+      )}
+
+      {cloudSyncStatus?.isNextcloudFolder &&
+        (cloudSyncStatus.nextcloudAppRunning === false || cloudSyncStatus.syncPaused) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Cloud className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="font-bold">
+                  {cloudSyncStatus.nextcloudAppRunning === false
+                    ? 'Nextcloud-Desktop-App läuft aktuell nicht'
+                    : 'Nextcloud-Synchronisierung ist pausiert'}
+                </p>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                  {cloudSyncStatus.nextcloudAppRunning === false
+                    ? 'Änderungen von Kolleg:innen werden erst wieder abgeglichen, wenn Nextcloud läuft.'
+                    : 'Bitte die Synchronisierung in der Nextcloud-App wieder fortsetzen.'}
+                </p>
+              </div>
+            </div>
+            {cloudSyncStatus.nextcloudAppRunning === false && onLaunchNextcloud && (
+              <button
+                type="button"
+                onClick={onLaunchNextcloud}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                <span>Nextcloud starten</span>
+              </button>
+            )}
+          </div>
+        )}
+
+      {cloudSyncStatus?.provider === 'macos-fileprovider' &&
+        cloudSyncStatus.keepDownloaded === false &&
+        !dismissedKeepDownloadedTip && (
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 text-xs text-sky-950 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-100">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+              <div className="space-y-0.5">
+                <p className="font-bold">Tipp für zuverlässige Nextcloud-Sync auf dem Mac</p>
+                <p className="text-[11px] leading-relaxed text-sky-800 dark:text-sky-200/90">
+                  macOS hält diesen CloudStorage-Ordner nur bei Bedarf lokal. Klicke im Finder mit
+                  Rechtsklick auf <code>Abrechnung</code> und wähle{' '}
+                  <strong>„Download behalten“</strong>, damit neue Belege automatisch und vollständig
+                  auf deinem Mac landen.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {onActiveSync && (
+                <button
+                  type="button"
+                  disabled={isCloudSyncing || isScanning}
+                  onClick={onActiveSync}
+                  className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+                >
+                  <RefreshCw className={clsx('h-3.5 w-3.5', isCloudSyncing && 'animate-spin')} />
+                  <span>{isCloudSyncing ? 'Aktualisiere…' : 'Ordner prüfen'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void openFolderInExplorer(settings.rootDir)}
+                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-slate-900 dark:text-sky-200"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                <span>Im Finder zeigen</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Hinweis ausblenden"
+                onClick={() => {
+                  setDismissedKeepDownloadedTip(true);
+                  try {
+                    localStorage.setItem('ejspdf-dismiss-keep-downloaded-tip', '1');
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }}
+                className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-sky-900/50"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
       {/* KPI-Leiste: Nur offene Beträge + unbehandelte Belege */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
