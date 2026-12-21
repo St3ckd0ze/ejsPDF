@@ -94,7 +94,7 @@ async function checkForUpdatesViaGitHub(isManual: boolean): Promise<AppUpdateSta
   if (isManual) {
     broadcastState({
       phase: 'checking',
-      message: 'Prüfe GitHub Releases...',
+      message: 'Suche nach neuen Updates...',
     });
   }
 
@@ -164,10 +164,7 @@ async function checkForUpdatesViaGitHub(isManual: boolean): Promise<AppUpdateSta
         releaseNotes: formatReleaseNotes(data.body),
         downloadProgress: undefined,
         checkedAt: new Date().toISOString(),
-        message:
-          canMacScriptUpdate && pendingMacAsset
-            ? `Neue Version v${latestVersion} verfügbar (1-Klick-Update ohne Quarantäne).`
-            : `Neue Version v${latestVersion} auf GitHub verfügbar.`,
+        message: `Neue Version v${latestVersion} verfügbar!`,
       });
     }
 
@@ -346,8 +343,8 @@ async function runCurlDownloadWithProgress(params: {
           bytesPerSecond: bps,
           message:
             expectedSize > 0
-              ? `Lade Update v${version} direkt via curl (${percent} %)…`
-              : `Lade Update v${version} direkt via curl (${(stat.size / 1024 / 1024).toFixed(1)} MB)…`,
+              ? `Update wird heruntergeladen (${percent} %)…`
+              : `Update wird heruntergeladen (${(stat.size / 1024 / 1024).toFixed(1)} MB)…`,
         });
       })
       .catch(() => {
@@ -371,7 +368,7 @@ async function runCurlDownloadWithProgress(params: {
         } else {
           reject(
             new Error(
-              stderrText.trim() || `curl-Download fehlgeschlagen (Exit-Code ${code ?? 'unbekannt'}).`,
+              stderrText.trim() || `Update-Download fehlgeschlagen (Exit-Code ${code ?? 'unbekannt'}).`,
             ),
           );
         }
@@ -426,7 +423,7 @@ export async function downloadUpdate(): Promise<void> {
       availableVersion: asset.version,
       downloadProgress: 0,
       bytesPerSecond: 0,
-      message: `Lade Update v${asset.version} direkt via curl...`,
+      message: 'Update-Download wird gestartet...',
     });
 
     await runCurlDownloadWithProgress({
@@ -446,7 +443,7 @@ export async function downloadUpdate(): Promise<void> {
       availableVersion: asset.version,
       downloadProgress: 98,
       bytesPerSecond: 0,
-      message: 'Entpacke Update (ohne Browser-Quarantäne)...',
+      message: 'Update wird vorbereitet...',
     });
 
     await fs.mkdir(stageDir, { recursive: true });
@@ -487,7 +484,7 @@ export async function downloadUpdate(): Promise<void> {
       downloadProgress: 100,
       bytesPerSecond: 0,
       checkedAt: new Date().toISOString(),
-      message: `Update v${asset.version} ist bereit – zum Installieren neu starten.`,
+      message: `Update v${asset.version} ist bereit zur Installation.`,
     });
   } catch (err) {
     if (workDir) {

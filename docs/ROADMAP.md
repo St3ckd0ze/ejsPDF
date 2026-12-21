@@ -72,6 +72,7 @@
 - [x] **`v0.2.4` macOS 1-Klick-Updater:** Direkte Updates auf macOS via `curl` + `ditto -xk` (ohne Safari-Download, ohne `.dmg` und ohne `com.apple.quarantine`) inkl. automatischem Tausch, Admin-/Standardbenutzer-Fallback (`~/Applications/ejsPDF.app`), `xattr -cr`, Neustart (`updaterService.ts`, `macUpdaterHelpers.ts`) sowie eigenständigem Skript `scripts/update-mac.command`
 - [x] **`v0.2.5` Windows-CI-Fix:** `path.posix.resolve`/`path.posix.join` in `macUpdaterHelpers.ts`, damit die macOS-Pfadtests auch auf `windows-latest` grün laufen
 - [x] **`v0.2.6` Startup-Splash-Screen:** Moderner Apple-Style Loading-Screen mit animiertem EJS-Logo, Glas-Reflex, sanfter Aura und nativem `<progress>` (`StartupSplash.tsx`, `src/index.css`) – unterdrückt kurzes Aufblitzen von „Konfigurierter Hauptordner nicht gefunden“ beim App-Start (`App.tsx`, `DashboardView.tsx`)
+- [x] **`v0.2.7` Update-Texte:** Einheitliche, nutzerfreundliche Update-Meldungen auf macOS & Windows (ohne technische Begriffe wie `curl`, `ditto` oder `Quarantäne`)
 
 ## Optional / Nächste Schritte
 - [ ] Notarisierter Apple Developer ID Build (ohne lokale Gatekeeper-Abfrage auf Fremd-Macs)
