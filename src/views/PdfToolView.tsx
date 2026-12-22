@@ -13,12 +13,15 @@ import {
   RotateCw,
   Scissors,
   Sparkles,
+  Stamp,
   UploadCloud,
 } from 'lucide-react';
 import clsx from 'clsx';
+import type { CostCenterEntry } from '../types/accounting';
 import type {
   DocumentItem,
   PageRotation,
+  PdfPageAnnotations,
   ScannedFileEntry,
   SortDirection,
   SortField,
@@ -57,6 +60,10 @@ import { DocumentCard } from '../components/DocumentCard';
 import { PageLightboxModal } from '../components/PageLightboxModal';
 import { ExportSummaryPanel } from '../components/ExportSummaryPanel';
 import { ExportBar } from '../components/ExportBar';
+import {
+  PdfPageAnnotatorModal,
+  type AnnotatorPageItem,
+} from '../components/PdfPageAnnotatorModal';
 import { useToast } from '../components/common/ToastContext';
 
 interface FlatPageEntry {
@@ -86,9 +93,15 @@ function rotateAngle(current: PageRotation, delta: 90 | -90): PageRotation {
 
 interface PdfToolViewProps {
   onFilesSaved?: () => Promise<void>;
+  signatureDataUrl?: string;
+  costCenterEntries?: CostCenterEntry[];
 }
 
-export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
+export function PdfToolView({
+  onFilesSaved,
+  signatureDataUrl,
+  costCenterEntries = [],
+}: PdfToolViewProps) {
   const toast = useToast();
   const [subTab, setSubTab] = useState<'edit' | 'export'>('edit');
   const [editorMode, setEditorMode] = useState<'docs' | 'pages'>('docs');
@@ -113,6 +126,8 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   const [dragOverDocIndex, setDragOverDocIndex] = useState<number | null>(null);
   const [dragPageUid, setDragPageUid] = useState<string | null>(null);
   const [dragOverPageUid, setDragOverPageUid] = useState<string | null>(null);
+  const [annotationsByUid, setAnnotationsByUid] = useState<Record<string, PdfPageAnnotations>>({});
+  const [annotatorOpen, setAnnotatorOpen] = useState(false);
   const [lastSavedPath, setLastSavedPath] = useState<string | null>(null);
   const [lightboxTarget, setLightboxTarget] = useState<{
     docId: string;
@@ -437,6 +452,13 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
     clearDocumentRenderCache(docId);
     setDocuments((prev) => prev.filter((d) => d.id !== docId));
     setFlatPages((prev) => prev.filter((fp) => fp.docId !== docId));
+    setAnnotationsByUid((prev) => {
+      const next: Record<string, PdfPageAnnotations> = {};
+      for (const [key, val] of Object.entries(prev)) {
+        if (!key.startsWith(`${docId}::`)) next[key] = val;
+      }
+      return next;
+    });
   };
 
   const handleMoveDoc = (index: number, delta: -1 | 1) => {
@@ -492,6 +514,8 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
     setFlatPages([]);
     setHasCustomPageOrder(false);
     setSourceDirs([]);
+    setAnnotationsByUid({});
+    setAnnotatorOpen(false);
     setLastSavedPath(null);
   };
 
@@ -565,6 +589,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       const page = doc.pages.find((p) => p.pageNumber === ref.pageNumber);
       if (!page || !page.selected) continue;
       const bytes = await getBytes(doc);
+      const uid = `${doc.id}::${page.pageNumber}`;
       result.push({
         docId: doc.id,
         fileName: doc.fileName,
@@ -573,10 +598,11 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         bytes,
         pageIndex: page.pageNumber - 1,
         rotation: page.rotation,
+        annotations: annotationsByUid[uid],
       });
     }
     return result;
-  }, [documents, flatPages]);
+  }, [annotationsByUid, documents, flatPages]);
 
   const handleDetectBlankPages = async () => {
     setIsDetectingBlanks(true);
@@ -634,7 +660,9 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       if (activeInputs.length <= 1) {
         throw new Error('Bitte mindestens zwei Seiten auswählen, um sie aufzuteilen.');
       }
-      const splitFiles = await extractIndividualPagesAsPdfs(activeInputs);
+      const splitFiles = await extractIndividualPagesAsPdfs(activeInputs, {
+        signatureDataUrl,
+      });
       const defaultDir = sourceDirs[0] || documents[0]?.rootFolder;
       const res = await saveSplitPdfFiles(defaultDir, splitFiles);
       if (!res.canceled && res.targetDir) {
@@ -671,6 +699,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         pdfBytes = await mergeFlatPagesToPdf(flatInputs, {
           createBookmarks: effectiveCreateBookmarks,
           title: exportTitle,
+          signatureDataUrl,
         });
       } else {
         const inputs = await Promise.all(
@@ -691,6 +720,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
                 .map((p) => ({
                   pageIndex: p.pageNumber - 1,
                   rotation: p.rotation,
+                  annotations: annotationsByUid[`${doc.id}::${p.pageNumber}`],
                 })),
             };
           }),
@@ -699,6 +729,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         pdfBytes = await mergeDocumentsToPdf(inputs, {
           createBookmarks: effectiveCreateBookmarks,
           title: exportTitle,
+          signatureDataUrl,
         });
       }
 
@@ -776,6 +807,40 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   const hasPdfDocs = useMemo(
     () => documents.some((d) => d.fileType === 'pdf'),
     [documents],
+  );
+
+  const activeAnnotatorPages = useMemo<AnnotatorPageItem[]>(() => {
+    const docMap = new Map(documents.map((d) => [d.id, d]));
+    const refs =
+      editorMode === 'pages' || hasCustomPageOrder
+        ? flatPages.length > 0
+          ? flatPages
+          : buildFlatPages(documents)
+        : buildFlatPages(documents);
+    const items: AnnotatorPageItem[] = [];
+    for (const ref of refs) {
+      const doc = docMap.get(ref.docId);
+      if (!doc) continue;
+      const page = doc.pages.find((p) => p.pageNumber === ref.pageNumber);
+      if (!page || !page.selected) continue;
+      items.push({
+        uid: `${doc.id}::${page.pageNumber}`,
+        doc,
+        pageNumber: page.pageNumber,
+        rotation: page.rotation,
+      });
+    }
+    return items;
+  }, [documents, editorMode, flatPages, hasCustomPageOrder]);
+
+  const totalAnnotationsCount = useMemo(
+    () =>
+      activeAnnotatorPages.reduce((sum, item) => {
+        const ann = annotationsByUid[item.uid];
+        if (!ann) return sum;
+        return sum + ann.stamps.length + ann.coverBoxes.length;
+      }, 0),
+    [activeAnnotatorPages, annotationsByUid],
   );
 
   const anyExpanded = useMemo(() => documents.some((d) => d.isExpanded), [documents]);
@@ -939,6 +1004,27 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
                       <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                     )}
                     <span>Leerseiten erkennen &amp; abwählen</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isMerging || selectedPagesCount === 0}
+                    onClick={() => setAnnotatorOpen(true)}
+                    title="Optional: Stempel oder Abdeckfelder auf einzelnen Seiten platzieren (Original bleibt unverändert)"
+                    className={clsx(
+                      'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                      totalAnnotationsCount > 0
+                        ? 'border-brand-300 bg-brand-50 text-brand-800 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-200'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+                    )}
+                  >
+                    <Stamp className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                    <span>Stempel &amp; Abdecken</span>
+                    {totalAnnotationsCount > 0 && (
+                      <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {totalAnnotationsCount}
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -1215,6 +1301,18 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         onNavigate={(docId, pageNumber) => setLightboxTarget({ docId, pageNumber })}
         onTogglePage={handleTogglePageSelection}
         onRotatePage={handleRotatePage}
+      />
+
+      <PdfPageAnnotatorModal
+        isOpen={annotatorOpen}
+        pages={activeAnnotatorPages}
+        annotationsByUid={annotationsByUid}
+        onUpdateAnnotations={(uid, next) =>
+          setAnnotationsByUid((prev) => ({ ...prev, [uid]: next }))
+        }
+        signatureDataUrl={signatureDataUrl}
+        costCenterEntries={costCenterEntries}
+        onClose={() => setAnnotatorOpen(false)}
       />
     </div>
   );

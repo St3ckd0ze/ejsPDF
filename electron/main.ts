@@ -743,6 +743,8 @@ app.whenReady().then(async () => {
       mainWin.show();
     }
   });
+}).catch((err) => {
+  console.error('[ejsPDF] Startup-Fehler:', err);
 });
 
 app.on('window-all-closed', () => {

@@ -115,7 +115,7 @@ const INITIAL_WORKSPACE: WorkspaceScanResult = {
 };
 
 const INITIAL_UPDATE_STATE: AppUpdateState = {
-  currentVersion: '0.2.7',
+  currentVersion: '0.3.0',
   platform: 'web',
   isPackaged: false,
   isPortable: false,
@@ -779,7 +779,11 @@ export default function App() {
               onSaveEntries={handleSaveCostCenters}
             />
           ) : activeNav === 'pdf-tool' ? (
-            <PdfToolView onFilesSaved={() => refreshWorkspace(settings.rootDir)} />
+            <PdfToolView
+              onFilesSaved={() => refreshWorkspace(settings.rootDir)}
+              signatureDataUrl={settings.profile.signatureDataUrl}
+              costCenterEntries={costCenterEntries}
+            />
           ) : activeNav === 'trash' ? (
             <TrashView
               items={trashItems}

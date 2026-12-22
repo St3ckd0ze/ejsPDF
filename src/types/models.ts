@@ -70,10 +70,34 @@ export interface CoverSheetConfig {
   templateId?: string;
 }
 
+export interface PdfPageStamp {
+  id: string;
+  costCenter: string;
+  includeSignature: boolean;
+  xPercent: number;
+  yPercent: number;
+  scale: number;
+}
+
+export interface PdfPageCoverBox {
+  id: string;
+  xPercent: number;
+  yPercent: number;
+  widthPercent: number;
+  heightPercent: number;
+  color: string;
+}
+
+export interface PdfPageAnnotations {
+  stamps: PdfPageStamp[];
+  coverBoxes: PdfPageCoverBox[];
+}
+
 export interface MergeOptions {
   createBookmarks: boolean;
   title?: string;
   coverSheet?: CoverSheetConfig;
+  signatureDataUrl?: string;
 }
 
 export interface SavePdfResult {

@@ -220,4 +220,75 @@ describe('mergeDocumentsToPdf', () => {
     expect(firstSplitPdf.getPageCount()).toBe(1);
     expect(firstSplitPdf.getPage(0).getRotation().angle).toBe(90);
   });
+
+  it('rendert Abdeckfelder und Stempel inkl. Unterschrift auch auf gedrehten PDF-Seiten aufrecht (0°)', async () => {
+    const doc = await PDFDocument.create();
+    const p1 = doc.addPage([400, 600]);
+    p1.setRotation(degrees(90));
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    p1.drawText('Testbeleg', { x: 40, y: 500, size: 18, font });
+    const sourceBytes = await doc.save();
+
+    const sigDataUrl = `data:image/png;base64,${Buffer.from(TINY_PNG_BYTES).toString('base64')}`;
+    const annotations = {
+      coverBoxes: [
+        {
+          id: 'cov-1',
+          xPercent: 10,
+          yPercent: 20,
+          widthPercent: 25,
+          heightPercent: 8,
+          color: '#f3f4f6',
+        },
+      ],
+      stamps: [
+        {
+          id: 'st-1',
+          costCenter: '11706005',
+          includeSignature: true,
+          xPercent: 68,
+          yPercent: 5,
+          scale: 1.1,
+        },
+      ],
+    };
+
+    const mergedDocBytes = await mergeDocumentsToPdf(
+      [
+        {
+          id: 'ann-doc',
+          fileName: 'Spezial.pdf',
+          fileType: 'pdf',
+          extension: '.pdf',
+          bytes: sourceBytes,
+          selectedPages: [{ pageIndex: 0, rotation: 0, annotations }],
+        },
+      ],
+      { createBookmarks: false, title: 'Annotiert', signatureDataUrl: sigDataUrl },
+    );
+
+    const loadedDoc = await PDFDocument.load(mergedDocBytes);
+    expect(loadedDoc.getPageCount()).toBe(1);
+    expect(loadedDoc.getPage(0).getRotation().angle).toBe(0);
+    expect(mergedDocBytes.byteLength).toBeGreaterThan(sourceBytes.byteLength);
+
+    const mergedFlatBytes = await mergeFlatPagesToPdf(
+      [
+        {
+          docId: 'ann-doc',
+          fileName: 'Spezial.pdf',
+          fileType: 'pdf',
+          extension: '.pdf',
+          bytes: sourceBytes,
+          pageIndex: 0,
+          rotation: 0,
+          annotations,
+        },
+      ],
+      { createBookmarks: false, title: 'Annotiert Flat', signatureDataUrl: sigDataUrl },
+    );
+    const loadedFlat = await PDFDocument.load(mergedFlatBytes);
+    expect(loadedFlat.getPageCount()).toBe(1);
+    expect(loadedFlat.getPage(0).getRotation().angle).toBe(0);
+  });
 });
