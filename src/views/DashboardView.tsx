@@ -51,6 +51,7 @@ import { useToast } from '../components/common/ToastContext';
 interface DashboardViewProps {
   settings: AppSettings;
   workspace: WorkspaceScanResult;
+  appVersion?: string;
   isScanning?: boolean;
   cloudSyncStatus?: CloudSyncStatus | null;
   onLaunchNextcloud?: () => void;
@@ -73,6 +74,7 @@ const DEFAULT_CATEGORIES: CategoryName[] = ['Freizeiten', 'Projekte', 'Seminare'
 export function DashboardView({
   settings,
   workspace,
+  appVersion,
   isScanning = false,
   cloudSyncStatus,
   onLaunchNextcloud,
@@ -1255,6 +1257,12 @@ export function DashboardView({
         title="Letzte fertige Abrechnungen"
         onUndoBilling={onUndoBilling}
       />
+
+      {appVersion && (
+        <p className="pt-2 text-right text-[11px] text-slate-400/70 dark:text-slate-600">
+          ejsPDF · v{appVersion}
+        </p>
+      )}
     </div>
   );
 }

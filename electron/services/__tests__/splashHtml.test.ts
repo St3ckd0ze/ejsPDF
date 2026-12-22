@@ -12,7 +12,7 @@ describe('splashHtml', () => {
     expect(html).toContain('is-exiting');
     expect(html).toContain('prefers-reduced-motion: no-preference');
     expect(html).toContain('Evangelische Jugend Schlebusch');
-    expect(html).toContain('v0.2.7');
+    expect(html).not.toContain('class="ver"');
     expect(html).toContain('emblem-anchor');
     expect(html).toContain('aura-glow');
     expect(html).toContain('shockwave-1');
@@ -30,7 +30,7 @@ describe('splashHtml', () => {
     expect(html).toContain('background: transparent !important');
     expect(html).toContain('emblem-anchor');
     expect(html).toContain('emblemGlide');
-    expect(html).toContain('v0.2.7');
+    expect(html).not.toContain('class="ver"');
     expect(html).not.toContain('ring-main');
   });
 });

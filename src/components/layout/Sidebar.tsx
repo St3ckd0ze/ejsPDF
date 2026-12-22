@@ -114,14 +114,9 @@ export function Sidebar({
           />
         </div>
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              ejsPDF
-            </h1>
-            <span className="rounded bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-brand-800 dark:bg-brand-950 dark:text-brand-200">
-              v{updateState.currentVersion}
-            </span>
-          </div>
+          <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+            ejsPDF
+          </h1>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
             Abrechnungs- & PDF-Suite
           </p>

@@ -59,6 +59,7 @@
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.png",
+      "build/icon.ico",
       "build/logo-tight.png",
       "package.json",
       "!**/*.map",
@@ -93,7 +94,7 @@
       ]
     },
     "win": {
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -104,7 +105,10 @@
       "perMachine": false,
       "artifactName": "ejsPDF-Setup.exe",
       "shortcutName": "ejsPDF",
-      "uninstallDisplayName": "ejsPDF"
+      "uninstallDisplayName": "ejsPDF",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "portable": {
       "artifactName": "ejsPDF.exe"

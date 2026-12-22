@@ -7,10 +7,10 @@ interface StartupSplashProps {
   phase: BootPhase;
   progress: number;
   statusText: string;
-  version: string;
+  version?: string;
 }
 
-export function StartupSplash({ phase, progress, statusText, version }: StartupSplashProps) {
+export function StartupSplash({ phase, progress, statusText }: StartupSplashProps) {
   if (phase === 'done') {
     return null;
   }
@@ -48,9 +48,6 @@ export function StartupSplash({ phase, progress, statusText, version }: StartupS
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             ejsPDF
           </h1>
-          <span className="rounded-full border border-slate-200/80 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300">
-            v{version}
-          </span>
         </div>
 
         <progress

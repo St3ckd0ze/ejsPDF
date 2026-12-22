@@ -83,6 +83,8 @@ export interface SavePdfResult {
 
 export interface EjsDesktopApi {
   isElectron: boolean;
+  platform: string;
+  setNativeTheme: (theme: 'light' | 'dark') => Promise<void>;
   selectDirectories: () => Promise<string[]>;
   selectFiles: () => Promise<string[]>;
   scanPaths: (paths: string[], options: ScanOptions) => Promise<ScannedFileEntry[]>;

@@ -14,7 +14,7 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
+function buildRiotSplitHtml(logoSrc: string): string {
   return `<!doctype html>
 <html lang="de">
 <head>
@@ -169,16 +169,6 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
     background-clip: text;
     color: transparent;
   }
-  .ver {
-    font-size: 13px;
-    font-weight: 700;
-    color: rgba(186, 230, 253, 0.92);
-    background: rgba(148, 163, 184, 0.16);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 999px;
-    padding: 3px 10px;
-    letter-spacing: 0.02em;
-  }
   .sub {
     margin-top: 8px;
     font-size: 11px;
@@ -280,7 +270,6 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
       <div class="wordmark-wrap">
         <div class="wordmark-row">
           <div class="brand">ejs<span>PDF</span></div>
-          <div class="ver">v${safeVersion}</div>
         </div>
         <div class="sub">Evangelische Jugend Schlebusch</div>
         <div class="accent-track">
@@ -294,7 +283,6 @@ function buildRiotSplitHtml(logoSrc: string, safeVersion: string): string {
 }
 
 export function buildTransparentSplashHtml(options: TransparentSplashOptions): string {
-  const safeVersion = escapeHtml(options.version);
   const safeLogo = escapeHtml(options.logoDataUrl);
-  return buildRiotSplitHtml(safeLogo, safeVersion);
+  return buildRiotSplitHtml(safeLogo);
 }

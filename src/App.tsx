@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertTriangle,
   Download,
@@ -66,6 +66,7 @@ import { CreateYearModal } from './components/modals/CreateYearModal';
 import { ReceiptPreviewModal } from './components/modals/ReceiptPreviewModal';
 import { useToast } from './components/common/ToastContext';
 import { StartupSplash, type BootPhase } from './components/common/StartupSplash';
+import ejsLogoUrl from './assets/ejs-logo.png';
 
 const INITIAL_SETTINGS: AppSettings = {
   rootDir: '',
@@ -184,6 +185,7 @@ export default function App() {
       root.classList.remove('dark');
       localStorage.setItem('ejspdf-theme', 'light');
     }
+    void window.ejsApi?.setNativeTheme?.(darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
   useEffect(() => {
@@ -591,6 +593,9 @@ export default function App() {
       updateState.phase === 'error');
 
   const useInWindowSplash = !window.ejsApi?.isElectron;
+  const isWindowsDesktop = Boolean(
+    window.ejsApi?.isElectron && window.ejsApi?.platform === 'win32',
+  );
 
   return (
     <>
@@ -604,8 +609,25 @@ export default function App() {
       )}
       <div
         aria-hidden={useInWindowSplash && bootPhase !== 'done'}
-        className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+        className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
       >
+        {isWindowsDesktop && (
+          <header
+            style={{ WebkitAppRegion: 'drag' } as CSSProperties}
+            className="flex h-9 shrink-0 select-none items-center gap-2 border-b border-slate-200 bg-white px-3 pr-36 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <img
+              src={ejsLogoUrl}
+              alt="ejsPDF"
+              draggable={false}
+              className="h-5 w-5 rounded object-contain"
+            />
+            <span className="text-xs font-semibold tracking-tight text-slate-700 dark:text-slate-200">
+              ejsPDF
+            </span>
+          </header>
+        )}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar
           activeNav={activeNav}
           onSelectNav={handleSelectNav}
@@ -721,6 +743,7 @@ export default function App() {
             <DashboardView
               settings={settings}
               workspace={workspace}
+              appVersion={updateState.currentVersion}
               isScanning={isScanning}
               cloudSyncStatus={cloudSyncStatus}
               onLaunchNextcloud={() => void handleLaunchNextcloud()}
@@ -867,6 +890,7 @@ export default function App() {
           </div>
         </div>
       )}
+        </div>
       </div>
     </>
   );

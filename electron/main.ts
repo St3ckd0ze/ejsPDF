@@ -1,4 +1,4 @@
-import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell } from 'electron';
+import { Menu, app, BrowserWindow, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell } from 'electron';
 import { readFileSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -155,9 +155,18 @@ async function scanPaths(inputPaths: string[], options: ScanOptions): Promise<Sc
 }
 
 function getAppIcon() {
-  const iconPath = path.join(__dirname, '../build/icon.png');
-  const img = nativeImage.createFromPath(iconPath);
-  return img.isEmpty() ? undefined : img;
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          path.join(__dirname, '../build/icon.ico'),
+          path.join(__dirname, '../build/icon.png'),
+        ]
+      : [path.join(__dirname, '../build/icon.png')];
+  for (const iconPath of candidates) {
+    const img = nativeImage.createFromPath(iconPath);
+    if (!img.isEmpty()) return img;
+  }
+  return undefined;
 }
 
 let cachedSplashLogoUrl: string | null = null;
@@ -238,26 +247,26 @@ function adjustWindowZoom(
 
 function setupApplicationMenu(): void {
   const isMac = process.platform === 'darwin';
-  const zoomAccelerator = (key: string) => (isMac ? `Command+${key}` : `Control+${key}`);
+  if (!isMac) {
+    Menu.setApplicationMenu(null);
+    return;
+  }
+  const zoomAccelerator = (key: string) => `Command+${key}`;
   const template: Electron.MenuItemConstructorOptions[] = [
-    ...(isMac
-      ? [
-          {
-            label: 'ejsPDF',
-            submenu: [
-              { role: 'about' as const, label: 'Über ejsPDF' },
-              { type: 'separator' as const },
-              { role: 'services' as const },
-              { type: 'separator' as const },
-              { role: 'hide' as const, label: 'ejsPDF ausblenden' },
-              { role: 'hideOthers' as const, label: 'Andere ausblenden' },
-              { role: 'unhide' as const, label: 'Alle einblenden' },
-              { type: 'separator' as const },
-              { role: 'quit' as const, label: 'ejsPDF beenden' },
-            ],
-          },
-        ]
-      : []),
+    {
+      label: 'ejsPDF',
+      submenu: [
+        { role: 'about' as const, label: 'Über ejsPDF' },
+        { type: 'separator' as const },
+        { role: 'services' as const },
+        { type: 'separator' as const },
+        { role: 'hide' as const, label: 'ejsPDF ausblenden' },
+        { role: 'hideOthers' as const, label: 'Andere ausblenden' },
+        { role: 'unhide' as const, label: 'Alle einblenden' },
+        { type: 'separator' as const },
+        { role: 'quit' as const, label: 'ejsPDF beenden' },
+      ],
+    },
     {
       label: 'Bearbeiten',
       submenu: [
@@ -334,6 +343,8 @@ function createMainWindow(
     alwaysStartMaximized,
   );
 
+  const isWindows = process.platform === 'win32';
+  const isDark = nativeTheme.shouldUseDarkColors;
   const win = new BrowserWindow({
     x: initial.x,
     y: initial.y,
@@ -343,7 +354,18 @@ function createMainWindow(
     minHeight: 640,
     title: 'ejsPDF',
     icon: appIcon,
-    backgroundColor: '#0f172a',
+    backgroundColor: isDark ? '#0f172a' : '#f8fafc',
+    autoHideMenuBar: true,
+    ...(isWindows
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: isDark ? '#0f172a' : '#ffffff',
+            symbolColor: isDark ? '#e2e8f0' : '#334155',
+            height: 36,
+          },
+        }
+      : {}),
     show: showImmediately,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -352,6 +374,10 @@ function createMainWindow(
       sandbox: false,
     },
   });
+
+  if (isWindows) {
+    win.setMenuBarVisibility(false);
+  }
 
   const persistWindowState = () => {
     if (getCachedStartMaximized() || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) {
@@ -598,6 +624,29 @@ function registerIpcHandlers(): void {
 
   ipcMain.on('ejs:app-ready', () => {
     onAppReadyCallback?.();
+  });
+
+  ipcMain.handle('ejs:set-theme', (_event, theme: 'light' | 'dark') => {
+    const isDark = theme === 'dark';
+    nativeTheme.themeSource = isDark ? 'dark' : 'light';
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed()) continue;
+      // Transparente Splash-Fenster (width === 760, height === 420) nicht umfärben
+      const [w, h] = win.getSize();
+      if (w === 760 && h === 420 && !win.isResizable()) continue;
+      win.setBackgroundColor(isDark ? '#0f172a' : '#f8fafc');
+      if (process.platform === 'win32') {
+        try {
+          win.setTitleBarOverlay({
+            color: isDark ? '#0f172a' : '#ffffff',
+            symbolColor: isDark ? '#e2e8f0' : '#334155',
+            height: 36,
+          });
+        } catch {
+          // Falls Fenster kein TitleBarOverlay unterstützt
+        }
+      }
+    }
   });
 }
 

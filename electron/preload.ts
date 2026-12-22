@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 contextBridge.exposeInMainWorld('ejsApi', {
   isElectron: true,
+  platform: process.platform,
+  setNativeTheme: (theme: 'light' | 'dark') => ipcRenderer.invoke('ejs:set-theme', theme),
   selectDirectories: () => ipcRenderer.invoke('ejs:select-directories'),
   selectFiles: () => ipcRenderer.invoke('ejs:select-files'),
   scanPaths: (paths: string[], options: { recursive: boolean; includeImages: boolean }) =>
