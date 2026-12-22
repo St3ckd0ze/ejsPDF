@@ -9,45 +9,12 @@ interface CostCenterRegistryFile {
   entries: CostCenterEntry[];
 }
 
-const INITIAL_COST_CENTER_SEEDS: Array<{
-  category: string;
-  projectName: string;
-  year: string;
-  costCenter: string;
-}> = [
-  // 2026
-  { category: 'Freizeiten', projectName: 'Kinderpfingstfreizeit', year: '2026', costCenter: '11706001' },
-  { category: 'Freizeiten', projectName: 'Mottocamping', year: '2026', costCenter: '11706002' },
-  { category: 'Freizeiten', projectName: 'Schweden', year: '2026', costCenter: '11706003' },
-  { category: 'Freizeiten', projectName: 'Kindersommer Schlebusch', year: '2026', costCenter: '11706004' },
-  { category: 'Freizeiten', projectName: 'Segeln', year: '2026', costCenter: '11706005' },
-  { category: 'Freizeiten', projectName: 'Feriensommer Alkenrath', year: '2026', costCenter: '11706006' },
-  { category: 'Seminare', projectName: 'ejs-Seminare Jugend Schlebusch', year: '2026', costCenter: '11706007' },
-  { category: 'Freizeiten', projectName: 'Osterferienfreizeit', year: '2026', costCenter: '11706008' },
-  // 2027
-  { category: 'Freizeiten', projectName: 'Kinderpfingstfreizeit', year: '2027', costCenter: '11707001' },
-  { category: 'Freizeiten', projectName: 'Mottocamping', year: '2027', costCenter: '11707002' },
-  { category: 'Freizeiten', projectName: 'Schweden', year: '2027', costCenter: '11707003' },
-  { category: 'Freizeiten', projectName: 'Kindersommer Schlebusch', year: '2027', costCenter: '11707004' },
-  { category: 'Freizeiten', projectName: 'Segeln', year: '2027', costCenter: '11707005' },
-  { category: 'Freizeiten', projectName: 'Feriensommer Alkenrath', year: '2027', costCenter: '11707006' },
-  { category: 'Seminare', projectName: 'ejs-Seminare Jugend Schlebusch', year: '2027', costCenter: '11707007' },
-  { category: 'Freizeiten', projectName: 'Osterferienfreizeit', year: '2027', costCenter: '11707008' },
-];
-
-function makeKey(category: string, projectName: string, year: string): string {
-  return `${category.trim().toLowerCase()}::${projectName.trim().toLowerCase()}::${year.trim()}`;
+function normalizeText(value: string): string {
+  return value.normalize('NFC').trim();
 }
 
-function buildSeedEntries(nowIso: string): CostCenterEntry[] {
-  return INITIAL_COST_CENTER_SEEDS.map((seed) => ({
-    id: `cc_${seed.year}_${seed.costCenter}`,
-    category: seed.category,
-    projectName: seed.projectName,
-    year: seed.year,
-    costCenter: seed.costCenter,
-    updatedAt: nowIso,
-  }));
+function makeKey(category: string, projectName: string, year: string): string {
+  return `${normalizeText(category).toLowerCase()}::${normalizeText(projectName).toLowerCase()}::${normalizeText(year)}`;
 }
 
 function sanitizeEntries(raw: unknown): CostCenterEntry[] {
@@ -59,11 +26,14 @@ function sanitizeEntries(raw: unknown): CostCenterEntry[] {
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Partial<CostCenterEntry>;
-    const projectName = typeof obj.projectName === 'string' ? obj.projectName.trim() : '';
-    const year = typeof obj.year === 'string' ? obj.year.trim() : '';
-    const costCenter = typeof obj.costCenter === 'string' ? obj.costCenter.trim() : '';
+    const projectName = typeof obj.projectName === 'string' ? normalizeText(obj.projectName) : '';
+    const year = typeof obj.year === 'string' ? normalizeText(obj.year) : '';
+    const costCenter = typeof obj.costCenter === 'string' ? normalizeText(obj.costCenter) : '';
     const category =
-      typeof obj.category === 'string' && obj.category.trim() ? obj.category.trim() : 'Freizeiten';
+      typeof obj.category === 'string' && normalizeText(obj.category)
+        ? normalizeText(obj.category)
+        : 'Freizeiten';
+    const notes = typeof obj.notes === 'string' ? normalizeText(obj.notes) : '';
     if (!projectName || !year || !costCenter) continue;
 
     const key = makeKey(category, projectName, year);
@@ -79,7 +49,7 @@ function sanitizeEntries(raw: unknown): CostCenterEntry[] {
       projectName,
       year,
       costCenter,
-      ...(typeof obj.notes === 'string' && obj.notes.trim() ? { notes: obj.notes.trim() } : {}),
+      ...(notes ? { notes } : {}),
       updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : nowIso,
     });
   }
@@ -114,7 +84,7 @@ async function writeRegistryAtomic(rootDir: string, entries: CostCenterEntry[]):
 
 export async function readCostCenterRegistry(rootDir: string): Promise<CostCenterEntry[]> {
   if (!rootDir?.trim()) {
-    return buildSeedEntries(new Date().toISOString());
+    return [];
   }
   const resolvedRoot = path.resolve(rootDir);
   const filePath = path.join(resolvedRoot, COST_CENTER_REGISTRY_FILE);
@@ -123,16 +93,15 @@ export async function readCostCenterRegistry(rootDir: string): Promise<CostCente
     const parsed = JSON.parse(raw) as Partial<CostCenterRegistryFile>;
     return sanitizeEntries(parsed.entries);
   } catch {
-    const seeded = buildSeedEntries(new Date().toISOString());
     try {
       const stat = await fs.stat(resolvedRoot);
       if (stat.isDirectory()) {
-        return await writeRegistryAtomic(resolvedRoot, seeded);
+        return await writeRegistryAtomic(resolvedRoot, []);
       }
     } catch {
       // Ignore write error if rootDir does not exist yet
     }
-    return sortEntries(seeded);
+    return [];
   }
 }
 
@@ -162,17 +131,20 @@ export async function syncRegistryFromWorkspace(
   const nowIso = new Date().toISOString();
 
   for (const project of projects) {
+    const category = normalizeText(project.category);
+    const projectName = normalizeText(project.displayName);
     for (const yr of project.years) {
-      const cc = yr.costCenter.trim();
+      const cc = normalizeText(yr.costCenter);
+      const year = normalizeText(yr.year);
       if (!cc) continue;
-      const key = makeKey(project.category, project.displayName, yr.year);
+      const key = makeKey(category, projectName, year);
       const existing = byKey.get(key);
       if (!existing) {
         byKey.set(key, {
           id: `cc_${Date.now()}_${Math.random().toString(16).slice(2, 7)}`,
-          category: project.category,
-          projectName: project.displayName,
-          year: yr.year,
+          category,
+          projectName,
+          year,
           costCenter: cc,
           updatedAt: nowIso,
         });
@@ -180,6 +152,9 @@ export async function syncRegistryFromWorkspace(
       } else if (existing.costCenter !== cc) {
         byKey.set(key, {
           ...existing,
+          category,
+          projectName,
+          year,
           costCenter: cc,
           updatedAt: nowIso,
         });
@@ -205,10 +180,10 @@ export async function upsertCostCenterInRegistry(
   },
 ): Promise<void> {
   if (!rootDir?.trim()) return;
-  const cleanCc = input.costCenter.trim();
-  const cleanProj = input.projectName.trim();
-  const cleanYear = input.year.trim();
-  const cleanCat = input.category.trim() || 'Freizeiten';
+  const cleanCc = normalizeText(input.costCenter);
+  const cleanProj = normalizeText(input.projectName);
+  const cleanYear = normalizeText(input.year);
+  const cleanCat = normalizeText(input.category) || 'Freizeiten';
   if (!cleanCc || !cleanProj || !cleanYear) return;
 
   const entries = await readCostCenterRegistry(rootDir);
@@ -220,6 +195,9 @@ export async function upsertCostCenterInRegistry(
     if (entries[idx].costCenter === cleanCc) return;
     entries[idx] = {
       ...entries[idx],
+      category: cleanCat,
+      projectName: cleanProj,
+      year: cleanYear,
       costCenter: cleanCc,
       updatedAt: nowIso,
     };

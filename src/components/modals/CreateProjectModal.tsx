@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FolderPlus, Loader2, Plus, X } from 'lucide-react';
-import type { CategoryName, CostCenterEntry, CreateProjectInput } from '../../types/accounting';
-import { COST_CENTER_PRESETS } from '../../data/costCenterPresets';
+import type { CategoryName, CreateProjectInput } from '../../types/accounting';
 
 interface CreateProjectModalProps {
   rootDir: string;
   categories: string[];
-  costCenterEntries?: CostCenterEntry[];
   isOpen: boolean;
   onClose: () => void;
   onCreate: (input: CreateProjectInput) => Promise<void>;
@@ -17,7 +15,6 @@ const FALLBACK_CATEGORIES = ['Freizeiten', 'Projekte', 'Seminare'];
 export function CreateProjectModal({
   rootDir,
   categories,
-  costCenterEntries,
   isOpen,
   onClose,
   onCreate,
@@ -47,19 +44,6 @@ export function CreateProjectModal({
     setError(null);
   }, [availableCategories, isOpen]);
 
-  const presetSource = useMemo(
-    () =>
-      costCenterEntries && costCenterEntries.length > 0
-        ? costCenterEntries.map((e) => ({
-            name: e.projectName,
-            costCenter: e.costCenter,
-            year: e.year,
-            category: e.category,
-          }))
-        : COST_CENTER_PRESETS,
-    [costCenterEntries],
-  );
-
   useEffect(() => {
     if (!isOpen || submitting) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -75,17 +59,6 @@ export function CreateProjectModal({
   if (!isOpen) return null;
 
   const effectiveCategory = useNewCategory ? newCategoryName.trim() : category;
-  const matchingPresets = presetSource.filter((p) => p.category === effectiveCategory);
-
-  const handleApplyPreset = (presetKey: string) => {
-    const found = presetSource.find((p) => `${p.year}:${p.costCenter}:${p.name}` === presetKey);
-    if (!found) return;
-    setCategory(found.category);
-    setUseNewCategory(false);
-    setName(found.name);
-    setCostCenter(found.costCenter);
-    setYear(found.year);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,29 +210,6 @@ export function CreateProjectModal({
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
-
-          {matchingPresets.length > 0 && (
-            <details className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200">
-                Optionale Schnellauswahl aus bekannten Vorlagen
-              </summary>
-              <select
-                value=""
-                onChange={(e) => handleApplyPreset(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <option value="">– Vorlage übernehmen (optional) –</option>
-                {matchingPresets.map((preset) => {
-                  const key = `${preset.year}:${preset.costCenter}:${preset.name}`;
-                  return (
-                    <option key={key} value={key}>
-                      {preset.year} · {preset.costCenter} · {preset.name}
-                    </option>
-                  );
-                })}
-              </select>
-            </details>
-          )}
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
             <input

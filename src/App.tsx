@@ -588,9 +588,7 @@ export default function App() {
     !updateBannerDismissed &&
     (updateState.phase === 'available' ||
       updateState.phase === 'downloading' ||
-      updateState.phase === 'downloaded' ||
-      updateState.phase === 'not-available' ||
-      updateState.phase === 'error');
+      updateState.phase === 'downloaded');
 
   const useInWindowSplash = !window.ejsApi?.isElectron;
   const isWindowsDesktop = Boolean(
@@ -647,17 +645,7 @@ export default function App() {
       <main className="flex-1 overflow-y-auto px-6 py-6">
         <div className={activeBillingSession ? 'mx-auto max-w-[1480px]' : 'mx-auto max-w-6xl'}>
           {showUpdateBanner && (
-            <div
-              className={
-                updateState.phase === 'error'
-                  ? 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
-                  : updateState.phase === 'available' ||
-                      updateState.phase === 'downloading' ||
-                      updateState.phase === 'downloaded'
-                    ? 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                    : 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
-              }
-            >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
               <div className="flex items-center gap-2 font-medium">
                 {updateState.phase === 'downloading' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -809,7 +797,6 @@ export default function App() {
       <CreateProjectModal
         rootDir={settings.rootDir}
         categories={workspace.categories}
-        costCenterEntries={costCenterEntries}
         isOpen={createProjectOpen}
         onClose={() => setCreateProjectOpen(false)}
         onCreate={handleCreateProject}

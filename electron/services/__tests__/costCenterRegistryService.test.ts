@@ -27,12 +27,12 @@ afterEach(async () => {
 });
 
 describe('costCenterRegistryService', () => {
-  it('initialisiert .kostenstellen.json im Hauptordner und pflegt manuelle sowie automatische Einträge', async () => {
+  it('initialisiert leere .kostenstellen.json im Hauptordner und pflegt manuelle sowie automatische Einträge', async () => {
     const root = await makeTempDir();
 
-    // Erster Aufruf legt versteckte .kostenstellen.json mit bekannten 2026/2027-Vorgaben an
+    // Erster Aufruf legt versteckte, zunächst leere .kostenstellen.json ohne fest hinterlegte Vorlagen an
     const initial = await readCostCenterRegistry(root);
-    expect(initial.length).toBeGreaterThanOrEqual(16);
+    expect(initial).toEqual([]);
     expect(existsSync(path.join(root, COST_CENTER_REGISTRY_FILE))).toBe(true);
 
     // Neues Projekt im Workspace anlegen und synchronisieren
@@ -77,5 +77,71 @@ describe('costCenterRegistryService', () => {
     const filtered = afterUpsert.filter((e) => e.year === '2027');
     const saved = await saveCostCenterRegistry(root, filtered);
     expect(saved.every((e) => e.year === '2027')).toBe(true);
+  });
+
+  it('dedupliziert macOS NFD- und NFC-Schreibweisen auf einen einzigen NFC-Eintrag', async () => {
+    const root = await makeTempDir();
+    const nfcName = 'Café Joker'.normalize('NFC');
+    const nfdName = 'Café Joker'.normalize('NFD');
+    expect(nfcName).not.toBe(nfdName);
+
+    const saved = await saveCostCenterRegistry(root, [
+      {
+        id: 'cc_nfc',
+        category: 'Projekte',
+        projectName: nfcName,
+        year: '2026',
+        costCenter: '11201000',
+        updatedAt: '2026-12-22T00:00:00.000Z',
+      },
+      {
+        id: 'cc_nfd',
+        category: 'Projekte',
+        projectName: nfdName,
+        year: '2026',
+        costCenter: '11201000',
+        updatedAt: '2026-12-22T00:00:01.000Z',
+      },
+    ]);
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].projectName).toBe(nfcName);
+
+    const synced = await syncRegistryFromWorkspace(root, [
+      {
+        id: 'proj_nfd',
+        category: 'Projekte',
+        name: nfdName,
+        displayName: nfdName,
+        dirPath: path.join(root, 'Projekte', nfdName),
+        folderCostCenter: '',
+        years: [
+          {
+            year: '2026',
+            costCenter: '11201000',
+            dirPath: path.join(root, 'Projekte', nfdName, '2026 - 11201000'),
+            hasBaabDir: true,
+            hasBavoDir: false,
+            hasOtherDir: false,
+            baabReceipts: [],
+            bavoReceipts: [],
+            otherReceipts: [],
+            openBaabCount: 0,
+            openBavoCount: 0,
+            openOtherCount: 0,
+            totalBaabAmount: 0,
+            totalBavoAmount: 0,
+            totalOtherAmount: 0,
+            baabDone: false,
+            bavoDone: false,
+            receiptDone: false,
+            bavoAdvanceAmount: 0,
+          },
+        ],
+      },
+    ]);
+
+    expect(synced).toHaveLength(1);
+    expect(synced[0].projectName).toBe(nfcName);
   });
 });

@@ -94,11 +94,14 @@ export function CostCentersView({
     setBusy(true);
     try {
       const nowIso = new Date().toISOString();
+      const normCat = category.normalize('NFC').toLowerCase();
+      const normProj = projectName.normalize('NFC').toLowerCase();
+      const normYear = year.normalize('NFC');
       const existingIdx = entries.findIndex(
         (item) =>
-          item.category.toLowerCase() === category.toLowerCase() &&
-          item.projectName.toLowerCase() === projectName.toLowerCase() &&
-          item.year === year,
+          item.category.normalize('NFC').toLowerCase() === normCat &&
+          item.projectName.normalize('NFC').toLowerCase() === normProj &&
+          item.year.normalize('NFC') === normYear,
       );
       const next = [...entries];
       if (existingIdx >= 0) {
