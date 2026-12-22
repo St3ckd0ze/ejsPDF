@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bot,
-  CheckCircle2,
   CheckSquare,
   Eye,
   FileText,
@@ -38,7 +37,6 @@ interface BaabOverviewViewProps {
   billingHistory: BillingHistoryEntry[];
   onUndoBilling: (historyId: string) => Promise<UndoBillingResult>;
   onOpenProjectYear: (projectDirPath: string, year: string) => void;
-  onGoToDashboard: () => void;
   onPreviewReceipt: (receipt: ScannedReceiptItem) => void;
   onStartBillingSession: (session: BillingSession) => void;
   onRefreshWorkspace: () => Promise<void>;
@@ -50,7 +48,6 @@ export function BaabOverviewView({
   billingHistory,
   onUndoBilling,
   onOpenProjectYear,
-  onGoToDashboard,
   onPreviewReceipt,
   onStartBillingSession,
   onRefreshWorkspace,
@@ -67,10 +64,6 @@ export function BaabOverviewView({
     current: number;
     total: number;
     fileName: string;
-  } | null>(null);
-  const [scanNotice, setScanNotice] = useState<{
-    type: 'success' | 'warning';
-    text: string;
   } | null>(null);
   const cancelScanRef = useRef(false);
 
@@ -160,7 +153,6 @@ export function BaabOverviewView({
 
     cancelScanRef.current = false;
     setIsScanningAi(true);
-    setScanNotice(null);
 
     let successCount = 0;
     let lastFallback: string | undefined;
@@ -206,17 +198,9 @@ export function BaabOverviewView({
 
       if (successCount > 0) {
         const msg = `${successCount} von ${targets.length} Belegen erfolgreich per KI ausgelesen. Die Live-Summe wurde aktualisiert.`;
-        setScanNotice({
-          type: 'success',
-          text: msg,
-        });
         toast.success(msg);
       } else if (lastFallback) {
         const msg = `${lastFallback} Du kannst auf „Review & Stempel öffnen“ klicken und Beträge im Split-View manuell eintragen.`;
-        setScanNotice({
-          type: 'warning',
-          text: msg,
-        });
         toast.warning(msg, 'KI-Scan');
       }
     } finally {
@@ -260,7 +244,7 @@ export function BaabOverviewView({
               ) : (
                 <Bot className="h-3.5 w-3.5" />
               )}
-              <span>Neue Belege per KI auslesen ({unextractedCount})</span>
+              <span>Belege per KI scannen ({unextractedCount})</span>
             </button>
           )}
 
@@ -272,14 +256,6 @@ export function BaabOverviewView({
           >
             <FolderOpen className="h-3.5 w-3.5" />
             <span>Arbeitsordner öffnen</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onGoToDashboard}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            Zum Dashboard
           </button>
         </div>
       </div>
@@ -303,28 +279,6 @@ export function BaabOverviewView({
           >
             <X className="h-3 w-3" />
             <span>Abbrechen</span>
-          </button>
-        </div>
-      )}
-
-      {scanNotice && (
-        <div
-          className={
-            scanNotice.type === 'success'
-              ? 'flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
-          }
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{scanNotice.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setScanNotice(null)}
-            className="text-xs underline"
-          >
-            Schließen
           </button>
         </div>
       )}

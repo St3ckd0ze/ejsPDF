@@ -52,25 +52,25 @@ const TONE_STYLES: Record<
 > = {
   success: {
     container:
-      'border-emerald-200 bg-white text-emerald-950 shadow-emerald-950/10 dark:border-emerald-800/80 dark:bg-slate-900 dark:text-emerald-100',
+      'border-emerald-200 border-l-emerald-500 bg-white text-emerald-950 shadow-emerald-950/15 dark:border-emerald-800/80 dark:border-l-emerald-400 dark:bg-slate-900 dark:text-emerald-100',
     iconClass: 'text-emerald-600 dark:text-emerald-400',
     Icon: CheckCircle2,
   },
   info: {
     container:
-      'border-sky-200 bg-white text-slate-900 shadow-slate-950/10 dark:border-sky-800/80 dark:bg-slate-900 dark:text-slate-100',
+      'border-sky-200 border-l-sky-500 bg-white text-slate-900 shadow-slate-950/15 dark:border-sky-800/80 dark:border-l-sky-400 dark:bg-slate-900 dark:text-slate-100',
     iconClass: 'text-sky-600 dark:text-sky-400',
     Icon: Info,
   },
   warning: {
     container:
-      'border-amber-200 bg-white text-amber-950 shadow-amber-950/10 dark:border-amber-800/80 dark:bg-slate-900 dark:text-amber-100',
+      'border-amber-200 border-l-amber-500 bg-white text-amber-950 shadow-amber-950/15 dark:border-amber-800/80 dark:border-l-amber-400 dark:bg-slate-900 dark:text-amber-100',
     iconClass: 'text-amber-600 dark:text-amber-400',
     Icon: AlertTriangle,
   },
   error: {
     container:
-      'border-rose-200 bg-white text-rose-950 shadow-rose-950/10 dark:border-rose-800/80 dark:bg-slate-900 dark:text-rose-100',
+      'border-rose-200 border-l-rose-500 bg-white text-rose-950 shadow-rose-950/15 dark:border-rose-800/80 dark:border-l-rose-400 dark:bg-slate-900 dark:text-rose-100',
     iconClass: 'text-rose-600 dark:text-rose-400',
     Icon: XCircle,
   },
@@ -153,7 +153,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toasts.length > 0 && (
         <div
-          className="pointer-events-none fixed bottom-4 right-4 z-[80] flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
+          className="pointer-events-none fixed bottom-5 right-5 z-[80] flex w-[calc(100vw-2.5rem)] max-w-lg flex-col gap-2.5"
           aria-live="polite"
         >
           {toasts.map((item) => {
@@ -164,14 +164,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 key={item.id}
                 role={item.tone === 'error' ? 'alert' : 'status'}
                 className={clsx(
-                  'pointer-events-auto flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-xs shadow-xl backdrop-blur-sm transition-all',
+                  'pointer-events-auto flex items-start gap-3 rounded-2xl border border-l-4 px-4 py-3.5 text-sm shadow-2xl backdrop-blur-sm transition-all',
                   style.container,
                 )}
               >
-                <Icon className={clsx('mt-0.5 h-4 w-4 shrink-0', style.iconClass)} />
+                <Icon className={clsx('mt-0.5 h-5 w-5 shrink-0', style.iconClass)} />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  {item.title && <p className="font-bold">{item.title}</p>}
-                  <p className="break-words leading-relaxed">{item.message}</p>
+                  {item.title && <p className="font-bold leading-snug">{item.title}</p>}
+                  <p className="break-words font-medium leading-relaxed">{item.message}</p>
                 </div>
                 <button
                   type="button"
@@ -179,7 +179,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   aria-label="Hinweis schließen"
                   className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             );

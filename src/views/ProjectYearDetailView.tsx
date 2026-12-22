@@ -96,7 +96,6 @@ export function ProjectYearDetailView({
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const filteredReceipts = yearNode.receipts.filter((r) =>
@@ -107,7 +106,6 @@ export function ProjectYearDetailView({
 
   const handleSaveCostCenter = async () => {
     setSavingCostCenter(true);
-    setErrorBanner(null);
     try {
       const res = await updateYearCostCenter(yearNode.yearDirPath, costCenterInput.trim());
       setCostCenterInput(res.costCenter);
@@ -116,7 +114,6 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Kostenstelle konnte nicht gespeichert werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setSavingCostCenter(false);
@@ -125,13 +122,11 @@ export function ProjectYearDetailView({
 
   const handleSaveAdvance = async () => {
     setSavingAdvance(true);
-    setErrorBanner(null);
     try {
       const trimmed = advanceInput.trim();
       const parsed = trimmed === '' ? null : parseGermanAmount(trimmed);
       if (trimmed !== '' && parsed === null) {
         const msg = 'Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).';
-        setErrorBanner(msg);
         toast.warning(msg);
         return;
       }
@@ -141,7 +136,6 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setSavingAdvance(false);
@@ -149,7 +143,6 @@ export function ProjectYearDetailView({
   };
 
   const handleAddFilesDialog = async () => {
-    setErrorBanner(null);
     try {
       const files = await pickReceiptFilesForProject();
       if (files.length === 0) return;
@@ -160,7 +153,6 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Dateien konnten nicht hinzugefügt werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setBusyMessage(null);
@@ -177,7 +169,6 @@ export function ProjectYearDetailView({
       .filter(Boolean);
     if (nativePaths.length === 0) return;
 
-    setErrorBanner(null);
     setBusyMessage('Kopiere abgelegte Belege...');
     try {
       await addFilesToProjectBucket(yearNode.yearDirPath, targetUploadBucket, nativePaths);
@@ -186,7 +177,6 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Abgelegte Dateien konnten nicht kopiert werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setBusyMessage(null);
@@ -194,7 +184,6 @@ export function ProjectYearDetailView({
   };
 
   const handleToggleStatus = async (item: ScannedReceiptItem) => {
-    setErrorBanner(null);
     const nextStatus = item.status === 'done' ? 'open' : 'done';
     try {
       await setReceiptStatus(yearNode.yearDirPath, item.relativeToYear, nextStatus);
@@ -202,14 +191,12 @@ export function ProjectYearDetailView({
       toast.success(nextStatus === 'done' ? 'Als erledigt markiert.' : 'Wieder geöffnet.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Status konnte nicht geändert werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     }
   };
 
   const handleMoveBucket = async (item: ScannedReceiptItem, targetBucket: ReceiptBucket) => {
     if (item.bucket === targetBucket) return;
-    setErrorBanner(null);
     try {
       await moveReceiptFile(yearNode.yearDirPath, item.relativeToYear, targetBucket);
       await onRefreshWorkspace();
@@ -217,14 +204,12 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Datei konnte nicht verschoben werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     }
   };
 
   const handleConfirmRename = async (item: ScannedReceiptItem) => {
     if (!renameValue.trim()) return;
-    setErrorBanner(null);
     try {
       await renameReceiptFile(yearNode.yearDirPath, item.relativeToYear, renameValue.trim());
       setRenamingKey(null);
@@ -233,13 +218,11 @@ export function ProjectYearDetailView({
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Datei konnte nicht umbenannt werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     }
   };
 
   const handleDelete = async (item: ScannedReceiptItem) => {
-    setErrorBanner(null);
     try {
       await deleteReceiptFile(yearNode.yearDirPath, item.relativeToYear, {
         category: project.category,
@@ -251,7 +234,6 @@ export function ProjectYearDetailView({
       toast.info('In den Papierkorb verschoben.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Datei konnte nicht gelöscht werden.';
-      setErrorBanner(msg);
       toast.error(msg);
     }
   };
@@ -381,10 +363,10 @@ export function ProjectYearDetailView({
               type="button"
               onClick={() => void handleSaveAdvance()}
               disabled={savingAdvance || advanceInput.trim() === savedAdvanceStr}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>OK</span>
+              <span>Speichern</span>
             </button>
           </div>
         </div>
@@ -460,12 +442,6 @@ export function ProjectYearDetailView({
         </div>
       </section>
 
-      {errorBanner && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-          {errorBanner}
-        </div>
-      )}
-
       {/* Bucket-Tabs & Dateien hinzufügen */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -505,7 +481,7 @@ export function ProjectYearDetailView({
             <span>
               Dateien in{' '}
               {targetUploadBucket === 'OTHER' ? 'Andere Ausgaben' : targetUploadBucket}{' '}
-              hinzufügen...
+              hinzufügen
             </span>
           </button>
         </div>

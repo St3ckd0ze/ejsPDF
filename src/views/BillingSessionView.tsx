@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
   Bot,
   CheckCircle2,
@@ -140,8 +139,6 @@ export function BillingSessionView({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isScanningAll, setIsScanningAll] = useState(false);
   const [isScanningSingle, setIsScanningSingle] = useState(false);
@@ -219,7 +216,6 @@ export function BillingSessionView({
   const activeRow = rows[activeIndex] ?? rows[0];
 
   const updateRow = (index: number, patch: Partial<SessionRowState>) => {
-    setSaveMessage(null);
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   };
 
@@ -276,8 +272,6 @@ export function BillingSessionView({
 
   const handleSaveMeta = async (customMsg?: string) => {
     setSaving(true);
-    setSaveMessage(null);
-    setErrorMessage(null);
 
     try {
       await saveReceiptsMetadata(rows.map(toPatch));
@@ -285,12 +279,10 @@ export function BillingSessionView({
       const msg =
         customMsg ??
         'Alle Felder & Stempelpositionen wurden in .abrechnung_meta.json gespeichert.';
-      setSaveMessage(msg);
       toast.success(msg);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Metadaten konnten nicht gespeichert werden.';
-      setErrorMessage(msg);
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -357,7 +349,6 @@ export function BillingSessionView({
   const handleScanSingle = async () => {
     if (!activeRow) return;
     setIsScanningSingle(true);
-    setErrorMessage(null);
     try {
       await runAiForRowIndex(activeIndex);
       await onRefreshWorkspace();
@@ -376,8 +367,6 @@ export function BillingSessionView({
 
     cancelBatchRef.current = false;
     setIsScanningAll(true);
-    setSaveMessage(null);
-    setErrorMessage(null);
 
     let successCount = 0;
     let lastWarning: string | undefined;
@@ -444,10 +433,8 @@ export function BillingSessionView({
 
       if (successCount > 0) {
         const msg = `${successCount} Beleg(e) per KI ausgelesen und gespeichert.`;
-        setSaveMessage(msg);
         toast.success(msg);
       } else if (lastWarning) {
-        setErrorMessage(lastWarning);
         toast.warning(lastWarning, 'KI-Scan');
       }
     } finally {
@@ -457,18 +444,40 @@ export function BillingSessionView({
   };
 
   const handleSaveAndNext = async () => {
-    if (activeRow) {
-      await saveReceiptsMetadata([toPatch(activeRow)]);
-      await onRefreshWorkspace();
+    if (activeIndex >= rows.length - 1) return;
+    setSaving(true);
+    try {
+      if (activeRow) {
+        await saveReceiptsMetadata([toPatch(activeRow)]);
+        await onRefreshWorkspace();
+      }
+      setActiveIndex((i) => Math.min(rows.length - 1, i + 1));
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Beleg konnte nicht gespeichert werden.',
+      );
+    } finally {
+      setSaving(false);
     }
-    if (activeIndex < rows.length - 1) {
-      setActiveIndex((i) => i + 1);
+  };
+
+  const handleStartExport = async () => {
+    if (stats.activeCount === 0) {
+      toast.warning('Bitte mindestens einen aktiven Beleg auswählen.');
       return;
     }
 
-    if (stats.activeCount === 0) {
-      setErrorMessage('Bitte mindestens einen aktiven Beleg auswählen.');
+    setSaving(true);
+    try {
+      await saveReceiptsMetadata(rows.map(toPatch));
+      await onRefreshWorkspace();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Änderungen konnten vor dem Export nicht gespeichert werden.',
+      );
       return;
+    } finally {
+      setSaving(false);
     }
 
     if (stats.incompleteIndices.length > 0) {
@@ -476,13 +485,15 @@ export function BillingSessionView({
       if (firstMissing !== activeIndex) {
         setActiveIndex(firstMissing);
       }
-      setErrorMessage(
+      if (viewMode !== 'split') {
+        setViewMode('split');
+      }
+      toast.warning(
         `Noch ${stats.incompleteIndices.length} aktive(r) Beleg(e) unvollständig (Datum, Zweck und Betrag ausfüllen).`,
       );
       return;
     }
 
-    setErrorMessage(null);
     setExportModalOpen(true);
   };
 
@@ -491,8 +502,6 @@ export function BillingSessionView({
     skipCoverSheet: boolean;
   }) => {
     setIsExporting(true);
-    setErrorMessage(null);
-    setSaveMessage(null);
     try {
       const activeRows = rows.filter((r) => r.included);
       const res = await exportBillingSession({
@@ -557,7 +566,6 @@ export function BillingSessionView({
         err instanceof Error
           ? err.message
           : 'Abrechnung konnte nicht generiert werden.';
-      setErrorMessage(msg);
       toast.error(msg, 'Export fehlgeschlagen');
     } finally {
       setIsExporting(false);
@@ -567,7 +575,6 @@ export function BillingSessionView({
   const handleUndoCurrentExport = async () => {
     if (!exportResult?.historyId) return;
     setIsUndoingExport(true);
-    setErrorMessage(null);
     try {
       const undoRes = await undoBillingExport(exportResult.historyId);
       setExportResult(null);
@@ -596,12 +603,10 @@ export function BillingSessionView({
       }
       await onRefreshWorkspace();
       const undoMsg = `Abrechnung vollständig rückgängig gemacht: ${undoRes.deletedFiles.length} Ausgabedatei(en) gelöscht, ${undoRes.restoredReceiptsCount} Beleg(e) zurückgesetzt.`;
-      setSaveMessage(undoMsg);
       toast.success(undoMsg, 'Rückgängig gemacht');
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Abrechnung konnte nicht rückgängig gemacht werden.';
-      setErrorMessage(msg);
       toast.error(msg);
     } finally {
       setIsUndoingExport(false);
@@ -685,7 +690,7 @@ export function BillingSessionView({
               ) : (
                 <Bot className="h-3.5 w-3.5" />
               )}
-              <span>Alle ungescannten per KI auslesen ({stats.unscannedCount})</span>
+              <span>Belege per KI scannen ({stats.unscannedCount})</span>
             </button>
           )}
 
@@ -754,72 +759,6 @@ export function BillingSessionView({
             <X className="h-3 w-3" />
             <span>Abbrechen</span>
           </button>
-        </div>
-      )}
-
-      {exportResult && !exportSuccessModalOpen && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <div className="flex min-w-0 items-center gap-2 font-semibold">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span className="truncate">
-              Abrechnung erstellt ({exportResult.billedCount} Belege)
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {window.ejsApi?.isElectron && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void window.ejsApi?.openPath(exportResult.pdfPath)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-700"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>PDF</span>
-                </button>
-                {exportResult.excelPath && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportResult.excelPath &&
-                      void window.ejsApi?.openPath(exportResult.excelPath)
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-800"
-                  >
-                    <FileSpreadsheet className="h-3 w-3" />
-                    <span>Excel</span>
-                  </button>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setExportSuccessModalOpen(true)}
-              className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
-            >
-              Details
-            </button>
-            <button
-              type="button"
-              onClick={onBack}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              Fertig &amp; Zurück
-            </button>
-          </div>
-        </div>
-      )}
-
-      {saveMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{saveMessage}</span>
-        </div>
-      )}
-
-      {errorMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{errorMessage}</span>
         </div>
       )}
 
@@ -981,7 +920,7 @@ export function BillingSessionView({
                 ) : (
                   <Bot className="h-3.5 w-3.5" />
                 )}
-                <span>Diesen Beleg per KI auslesen</span>
+                <span>Beleg per KI scannen</span>
               </button>
 
               {activeRow.aiWarning && (
@@ -1054,36 +993,15 @@ export function BillingSessionView({
                 <span>Vorheriger</span>
               </button>
 
-              {activeIndex < rows.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => void handleSaveAndNext()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
-                >
-                  <span>Speichern &amp; Nächster</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              ) : stats.activeCount > 0 && stats.incompleteIndices.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={() => void handleSaveAndNext()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  <span>Speichern &amp; Abrechnung generieren</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleSaveAndNext()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
-                >
-                  <span>
-                    Offene Felder prüfen ({stats.incompleteIndices.length})
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => void handleSaveAndNext()}
+                disabled={activeIndex >= rows.length - 1 || saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span>Speichern &amp; Nächster</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           </section>
         </div>
@@ -1229,17 +1147,42 @@ export function BillingSessionView({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {window.ejsApi?.isElectron && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void window.ejsApi?.openPath(exportResult.pdfPath)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>PDF</span>
+                  </button>
+                  {exportResult.excelPath && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportResult.excelPath &&
+                        void window.ejsApi?.openPath(exportResult.excelPath)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5" />
+                      <span>Excel</span>
+                    </button>
+                  )}
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => setExportSuccessModalOpen(true)}
                 className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
               >
-                Ergebnis &amp; Aktionen anzeigen
+                Details
               </button>
               <button
                 type="button"
                 onClick={onBack}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 Fertig &amp; Zurück
               </button>
@@ -1260,8 +1203,8 @@ export function BillingSessionView({
 
             <button
               type="button"
-              disabled={isExporting || stats.activeCount === 0}
-              onClick={() => setExportModalOpen(true)}
+              disabled={isExporting || saving || stats.activeCount === 0}
+              onClick={() => void handleStartExport()}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExporting ? (

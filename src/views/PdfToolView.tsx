@@ -1,10 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   Eye,
   FilePlus2,
   Files,
@@ -115,8 +113,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   const [dragOverDocIndex, setDragOverDocIndex] = useState<number | null>(null);
   const [dragPageUid, setDragPageUid] = useState<string | null>(null);
   const [dragOverPageUid, setDragOverPageUid] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [lastSavedPath, setLastSavedPath] = useState<string | null>(null);
   const [lightboxTarget, setLightboxTarget] = useState<{
     docId: string;
@@ -220,31 +216,29 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   );
 
   const handlePickDirectories = async () => {
-    setErrorBanner(null);
     setIsScanning(true);
     try {
       const { rootPaths, entries } = await pickAndScanDirectories({ recursive, includeImages });
       if (rootPaths.length > 0 && entries.length === 0) {
-        setErrorBanner(
+        toast.info(
           'In den gewählten Ordnern wurden mit den aktuellen Filtern keine PDFs oder Bilder gefunden.',
         );
       }
       await appendScannedEntries(entries, rootPaths);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Fehler beim Öffnen des Ordners.');
+      toast.error(err instanceof Error ? err.message : 'Fehler beim Öffnen des Ordners.');
     } finally {
       setIsScanning(false);
     }
   };
 
   const handlePickFiles = async () => {
-    setErrorBanner(null);
     setIsScanning(true);
     try {
       const entries = await pickAndScanFiles({ recursive, includeImages });
       await appendScannedEntries(entries);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Fehler beim Hinzufügen der Dateien.');
+      toast.error(err instanceof Error ? err.message : 'Fehler beim Hinzufügen der Dateien.');
     } finally {
       setIsScanning(false);
     }
@@ -252,7 +246,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
 
   const handleRescanFolders = async () => {
     if (sourceDirs.length === 0 || !isElectronEnv()) return;
-    setErrorBanner(null);
     setIsScanning(true);
     try {
       const entries = await scanExistingPaths(sourceDirs, { recursive, includeImages });
@@ -273,7 +266,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       setFlatPages(buildFlatPages(sorted));
       setHasCustomPageOrder(false);
     } catch (err) {
-      setErrorBanner(
+      toast.error(
         err instanceof Error ? err.message : 'Ordner konnten nicht neu gescannt werden.',
       );
     } finally {
@@ -500,8 +493,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
     setHasCustomPageOrder(false);
     setSourceDirs([]);
     setLastSavedPath(null);
-    setActionBanner(null);
-    setErrorBanner(null);
   };
 
   const handleSwitchEditorMode = (nextMode: 'docs' | 'pages') => {
@@ -588,8 +579,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   }, [documents, flatPages]);
 
   const handleDetectBlankPages = async () => {
-    setErrorBanner(null);
-    setActionBanner(null);
     setIsDetectingBlanks(true);
 
     try {
@@ -624,17 +613,14 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
           }),
         );
         const msg = `${totalBlanks} ${totalBlanks === 1 ? 'Leerseite wurde' : 'Leerseiten wurden'} erkannt und automatisch abgewählt.`;
-        setActionBanner(msg);
         toast.info(msg);
       } else {
         const msg = 'Keine weißen Leerseiten gefunden – alle Seiten enthalten Inhalt.';
-        setActionBanner(msg);
         toast.success(msg);
       }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Leerseiten-Prüfung fehlgeschlagen.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setIsDetectingBlanks(false);
@@ -642,13 +628,11 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   };
 
   const handleSplitPages = async () => {
-    setErrorBanner(null);
-    setActionBanner(null);
     setIsSplitting(true);
     try {
       const activeInputs = await buildOrderedActiveFlatInputs();
-      if (activeInputs.length === 0) {
-        throw new Error('Keine aktiven Seiten zum Aufteilen ausgewählt.');
+      if (activeInputs.length <= 1) {
+        throw new Error('Bitte mindestens zwei Seiten auswählen, um sie aufzuteilen.');
       }
       const splitFiles = await extractIndividualPagesAsPdfs(activeInputs);
       const defaultDir = sourceDirs[0] || documents[0]?.rootFolder;
@@ -656,14 +640,11 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       if (!res.canceled && res.targetDir) {
         clearAllRenderCaches();
         await onFilesSaved?.();
-        const msg = `${res.savedPaths.length} Einzelseiten wurden als separate PDFs gespeichert unter: ${res.targetDir}`;
-        setActionBanner(msg);
         toast.success(`${res.savedPaths.length} Einzelseiten gespeichert.`);
       }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Aufteilen in Einzelseiten fehlgeschlagen.';
-      setErrorBanner(msg);
       toast.error(msg);
     } finally {
       setIsSplitting(false);
@@ -671,67 +652,71 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
   };
 
   const handleMergeAndSave = async () => {
-    setErrorBanner(null);
-    setActionBanner(null);
     setLastSavedPath(null);
     setIsMerging(true);
 
     try {
+      const activeDocs = documents.filter((d) => d.pages.some((p) => p.selected));
+      const isSingleDoc = activeDocs.length === 1;
+      const defaultFileName = isSingleDoc
+        ? `${activeDocs[0].fileName.replace(/\.[^.]+$/, '')}_bearbeitet.pdf`
+        : buildDefaultExportFileName();
+      const exportTitle = defaultFileName.replace(/\.pdf$/i, '');
+      const effectiveCreateBookmarks = isSingleDoc ? false : createBookmarks;
+
       let pdfBytes: Uint8Array;
-      const exportTitle = buildDefaultExportFileName().replace('.pdf', '');
 
       if (editorMode === 'pages' || hasCustomPageOrder) {
         const flatInputs = await buildOrderedActiveFlatInputs();
         pdfBytes = await mergeFlatPagesToPdf(flatInputs, {
-          createBookmarks,
+          createBookmarks: effectiveCreateBookmarks,
           title: exportTitle,
         });
       } else {
         const inputs = await Promise.all(
-          documents
-            .filter((d) => d.pages.some((p) => p.selected))
-            .map(async (doc) => {
-              let bytes = getCachedDocumentBytes(doc.id);
-              if (!bytes) {
-                bytes = await readDocumentBytes(doc.filePath);
-                cacheDocumentBytes(doc.id, bytes);
-              }
-              return {
-                id: doc.id,
-                fileName: doc.fileName,
-                fileType: doc.fileType,
-                extension: doc.extension,
-                bytes,
-                selectedPages: doc.pages
-                  .filter((p) => p.selected)
-                  .map((p) => ({
-                    pageIndex: p.pageNumber - 1,
-                    rotation: p.rotation,
-                  })),
-              };
-            }),
+          activeDocs.map(async (doc) => {
+            let bytes = getCachedDocumentBytes(doc.id);
+            if (!bytes) {
+              bytes = await readDocumentBytes(doc.filePath);
+              cacheDocumentBytes(doc.id, bytes);
+            }
+            return {
+              id: doc.id,
+              fileName: doc.fileName,
+              fileType: doc.fileType,
+              extension: doc.extension,
+              bytes,
+              selectedPages: doc.pages
+                .filter((p) => p.selected)
+                .map((p) => ({
+                  pageIndex: p.pageNumber - 1,
+                  rotation: p.rotation,
+                })),
+            };
+          }),
         );
 
         pdfBytes = await mergeDocumentsToPdf(inputs, {
-          createBookmarks,
+          createBookmarks: effectiveCreateBookmarks,
           title: exportTitle,
         });
       }
 
       const defaultDir = sourceDirs[0] || documents[0]?.rootFolder;
-      const result = await saveMergedPdf(pdfBytes, defaultDir, buildDefaultExportFileName());
+      const result = await saveMergedPdf(pdfBytes, defaultDir, defaultFileName);
       if (!result.canceled && result.savedPath) {
         clearAllRenderCaches();
         await onFilesSaved?.();
         setLastSavedPath(result.savedPath);
-        toast.success('PDF erfolgreich gespeichert.');
+        toast.success(
+          isSingleDoc ? 'PDF erfolgreich gespeichert.' : 'PDFs erfolgreich zusammengeführt & gespeichert.',
+        );
       }
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Beim Zusammenführen des PDFs ist ein Fehler aufgetreten.';
-      setErrorBanner(msg);
+          : 'Beim Speichern des PDFs ist ein Fehler aufgetreten.';
       toast.error(msg);
     } finally {
       setIsMerging(false);
@@ -762,7 +747,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
     fileDragDepthRef.current = 0;
     setIsFileDraggingOver(false);
 
-    setErrorBanner(null);
     setIsScanning(true);
     try {
       const { rootPaths, entries } = await scanDroppedDataTransfer(e.dataTransfer, {
@@ -771,7 +755,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
       });
       await appendScannedEntries(entries, rootPaths);
     } catch (err) {
-      setErrorBanner(
+      toast.error(
         err instanceof Error ? err.message : 'Fehler beim Verarbeiten der abgelegten Dateien.',
       );
     } finally {
@@ -786,6 +770,11 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
 
   const selectedPagesCount = useMemo(
     () => documents.reduce((sum, d) => sum + d.pages.filter((p) => p.selected).length, 0),
+    [documents],
+  );
+
+  const hasPdfDocs = useMemo(
+    () => documents.some((d) => d.fileType === 'pdf'),
     [documents],
   );
 
@@ -854,38 +843,6 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
             </button>
           </div>
         </div>
-
-        {errorBanner && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{errorBanner}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorBanner(null)}
-              className="text-xs font-semibold underline"
-            >
-              Schließen
-            </button>
-          </div>
-        )}
-
-        {actionBanner && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{actionBanner}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActionBanner(null)}
-              className="text-xs font-semibold underline"
-            >
-              Schließen
-            </button>
-          </div>
-        )}
 
         {subTab === 'edit' ? (
           <>
@@ -967,10 +924,14 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
 
                   <button
                     type="button"
-                    disabled={isDetectingBlanks || isMerging}
+                    disabled={isDetectingBlanks || isMerging || !hasPdfDocs}
                     onClick={handleDetectBlankPages}
-                    title="Erkennt rein weiße PDF-Seiten und wählt sie automatisch ab"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    title={
+                      hasPdfDocs
+                        ? 'Erkennt rein weiße PDF-Seiten und wählt sie automatisch ab'
+                        : 'Nur für PDF-Dateien verfügbar'
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     {isDetectingBlanks ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -982,17 +943,21 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
 
                   <button
                     type="button"
-                    disabled={isSplitting || isMerging || selectedPagesCount === 0}
+                    disabled={isSplitting || isMerging || selectedPagesCount <= 1}
                     onClick={handleSplitPages}
-                    title="Speichert jede ausgewählte Seite als eigene PDF-Datei in einen Zielordner"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    title={
+                      selectedPagesCount > 1
+                        ? 'Speichert jede ausgewählte Seite als eigene PDF-Datei in einen Zielordner'
+                        : 'Wähle mindestens 2 Seiten aus, um sie als Einzelseiten aufzuteilen'
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     {isSplitting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Scissors className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
                     )}
-                    <span>Seiten einzeln speichern (Split)...</span>
+                    <span>Seiten einzeln speichern (Split)</span>
                   </button>
                 </div>
               </section>
@@ -1018,7 +983,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
                     className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
                   >
                     <FolderPlus className="h-4 w-4" />
-                    <span>Ordner auswählen...</span>
+                    <span>Ordner auswählen</span>
                   </button>
                   <button
                     type="button"
@@ -1026,7 +991,7 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     <FilePlus2 className="h-4 w-4" />
-                    <span>Einzelne Dateien wählen...</span>
+                    <span>Einzelne Dateien wählen</span>
                   </button>
                 </div>
               </section>
@@ -1225,21 +1190,23 @@ export function PdfToolView({ onFilesSaved }: PdfToolViewProps) {
         )}
       </div>
 
-      <ExportBar
-        selectedDocsCount={selectedDocsCount}
-        selectedPagesCount={selectedPagesCount}
-        isMerging={isMerging}
-        lastSavedPath={lastSavedPath}
-        isElectron={isElectronEnv()}
-        onMergeAndSave={handleMergeAndSave}
-        onOpenSavedPdf={() => {
-          if (lastSavedPath) void openSavedPdf(lastSavedPath);
-        }}
-        onShowInFolder={() => {
-          if (lastSavedPath) void showSavedPdfInFolder(lastSavedPath);
-        }}
-        onDismissSuccess={() => setLastSavedPath(null)}
-      />
+      {subTab === 'edit' && (
+        <ExportBar
+          selectedDocsCount={selectedDocsCount}
+          selectedPagesCount={selectedPagesCount}
+          isMerging={isMerging}
+          lastSavedPath={lastSavedPath}
+          isElectron={isElectronEnv()}
+          onMergeAndSave={handleMergeAndSave}
+          onOpenSavedPdf={() => {
+            if (lastSavedPath) void openSavedPdf(lastSavedPath);
+          }}
+          onShowInFolder={() => {
+            if (lastSavedPath) void showSavedPdfInFolder(lastSavedPath);
+          }}
+          onDismissSuccess={() => setLastSavedPath(null)}
+        />
+      )}
 
       <PageLightboxModal
         documents={documents}

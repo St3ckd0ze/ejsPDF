@@ -12,6 +12,7 @@ import {
   RotateCcw,
   RotateCw,
   Stamp,
+  Trash2,
   X,
   ZoomIn,
   ZoomOut,
@@ -1059,6 +1060,23 @@ export function ReceiptCanvasPreview({
                     <Stamp className="h-3 w-3" />
                     <span>Oben rechts</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeStamp.target === 'primary') {
+                        onStampEnabledChange(false);
+                        setSelectedStampId(pageExtraStamps[0]?.id ?? null);
+                      } else {
+                        handleDeleteExtraStamp(activeStamp.target);
+                      }
+                    }}
+                    title="Ausgewählten Stempel entfernen"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Stempel entfernen</span>
+                  </button>
                 </>
               )}
             </>
@@ -1259,7 +1277,7 @@ export function ReceiptCanvasPreview({
                       aria-label="Stempel löschen"
                       className={clsx(
                         'absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white shadow transition-opacity hover:bg-rose-700',
-                        isSelected && totalStampsOnPage > 1
+                        isSelected
                           ? 'opacity-100'
                           : 'opacity-0 group-hover:opacity-100',
                       )}

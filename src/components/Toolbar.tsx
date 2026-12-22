@@ -75,7 +75,7 @@ export function Toolbar({
             className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:opacity-50"
           >
             <FolderPlus className="h-4 w-4" />
-            <span>Ordner auswählen...</span>
+            <span>Ordner auswählen</span>
           </button>
 
           <button
@@ -85,7 +85,7 @@ export function Toolbar({
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <FilePlus2 className="h-4 w-4" />
-            <span>Dateien hinzufügen...</span>
+            <span>Dateien hinzufügen</span>
           </button>
 
           {canRescanFolders && (

@@ -30,11 +30,14 @@ export function ExportSummaryPanel({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Übersicht vor dem Zusammenführen
+              {activeDocs.length <= 1
+                ? 'Übersicht vor dem Speichern'
+                : 'Übersicht vor dem Zusammenführen'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              {activeDocs.length} aktive Dokumente mit insgesamt {totalSelectedPages} ausgewählten
-              Seiten werden in genau dieser Reihenfolge verbunden.
+              {activeDocs.length <= 1
+                ? `1 Dokument mit insgesamt ${totalSelectedPages} ausgewählten Seiten wird mit deinen Änderungen als neues PDF gespeichert.`
+                : `${activeDocs.length} aktive Dokumente mit insgesamt ${totalSelectedPages} ausgewählten Seiten werden in dieser Reihenfolge zusammengeführt.`}
             </p>
           </div>
           <button
@@ -102,16 +105,22 @@ export function ExportSummaryPanel({
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200">
-            <input
-              type="checkbox"
-              checked={createBookmarks}
-              onChange={onToggleCreateBookmarks}
-              className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            />
-            <Bookmark className="h-4 w-4 text-emerald-600" />
-            <span>Automatische PDF-Lesezeichen (Bookmarks) pro Datei einfügen</span>
-          </label>
+          {activeDocs.length > 1 ? (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={createBookmarks}
+                onChange={onToggleCreateBookmarks}
+                className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              <Bookmark className="h-4 w-4 text-emerald-600" />
+              <span>Automatische PDF-Lesezeichen (Bookmarks) pro Datei einfügen</span>
+            </label>
+          ) : (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Die Originaldatei bleibt unverändert – es wird eine neue Datei gespeichert.
+            </span>
+          )}
 
           <button
             type="button"
@@ -125,7 +134,13 @@ export function ExportSummaryPanel({
               <FileDown className="h-4 w-4" />
             )}
             <span>
-              {isMerging ? 'PDF wird erstellt...' : 'PDF jetzt zusammenführen & speichern...'}
+              {isMerging
+                ? activeDocs.length <= 1
+                  ? 'PDF wird gespeichert...'
+                  : 'PDFs werden zusammengeführt...'
+                : activeDocs.length <= 1
+                  ? 'PDF speichern'
+                  : 'PDFs zusammenführen & speichern'}
             </span>
           </button>
         </div>

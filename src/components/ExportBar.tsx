@@ -24,8 +24,8 @@ export function ExportBar({
   onDismissSuccess,
 }: ExportBarProps) {
   return (
-    <footer className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+    <footer className="sticky bottom-3 z-20 rounded-2xl border border-slate-200 bg-white/95 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+      <div className="px-5 py-3.5">
         {lastSavedPath && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200">
             <div className="flex min-w-0 items-center gap-2">
@@ -100,7 +100,13 @@ export function ExportBar({
               <FileDown className="h-4 w-4" />
             )}
             <span>
-              {isMerging ? 'PDF wird zusammengeführt...' : 'PDF jetzt zusammenführen & speichern...'}
+              {isMerging
+                ? selectedDocsCount <= 1
+                  ? 'PDF wird gespeichert...'
+                  : 'PDFs werden zusammengeführt...'
+                : selectedDocsCount <= 1
+                  ? 'PDF speichern'
+                  : 'PDFs zusammenführen & speichern'}
             </span>
           </button>
         </div>

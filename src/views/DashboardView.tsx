@@ -108,8 +108,6 @@ export function DashboardView({
     total: number;
     label: string;
   } | null>(null);
-  const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [scanError, setScanError] = useState<string | null>(null);
   const cancelScanRef = useRef(false);
 
   const availableCategories = useMemo(() => {
@@ -214,8 +212,6 @@ export function DashboardView({
     if (targets.length === 0 || isScanningReceipts) return;
     cancelScanRef.current = false;
     setIsScanningReceipts(true);
-    setScanError(null);
-    setScanMessage(null);
     setScanProgress({ current: 0, total: targets.length, label: targets[0].fileName });
 
     try {
@@ -269,15 +265,12 @@ export function DashboardView({
 
       if (successCount > 0) {
         const msg = `${scopeLabel}: ${successCount} von ${targets.length} Beleg(en) ausgelesen & gespeichert.`;
-        setScanMessage(msg);
         toast.success(msg);
       } else if (lastError) {
-        setScanError(lastError);
         toast.warning(lastError, 'KI-Scan');
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Scan fehlgeschlagen.';
-      setScanError(msg);
       toast.error(msg, 'KI-Scan fehlgeschlagen');
     } finally {
       setIsScanningReceipts(false);
@@ -287,13 +280,11 @@ export function DashboardView({
 
   const handleSaveYearAdvance = async (yearDirPath: string) => {
     setSavingAdvance(true);
-    setScanError(null);
     try {
       const trimmed = advanceDraft.trim();
       const parsed = trimmed === '' ? null : parseGermanAmount(trimmed);
       if (trimmed !== '' && parsed === null) {
         const msg = 'Bitte einen gültigen Barvorschuss-Betrag eingeben (z. B. 500,00).';
-        setScanError(msg);
         toast.warning(msg);
         return;
       }
@@ -303,7 +294,6 @@ export function DashboardView({
       toast.success('Barvorschuss wurde gespeichert.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Barvorschuss konnte nicht gespeichert werden.';
-      setScanError(msg);
       toast.error(msg);
     } finally {
       setSavingAdvance(false);
@@ -500,7 +490,7 @@ export function DashboardView({
                 className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-45 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200"
               >
                 <Bot className="h-3.5 w-3.5" />
-                <span>Scannen ({yr.unscannedCount})</span>
+                <span>KI-Scan ({yr.unscannedCount})</span>
               </button>
             )}
             {yr.hasBavoDir && yr.bavoOpenCount > 0 && (
@@ -837,7 +827,7 @@ export function DashboardView({
                 <Bot className="h-4 w-4" />
               )}
               <span>
-                Neue Belege scannen ({filteredFinancials.unscannedReceipts.length})
+                Belege per KI scannen ({filteredFinancials.unscannedReceipts.length})
               </span>
             </button>
           )}
@@ -871,19 +861,6 @@ export function DashboardView({
             <X className="h-3 w-3" />
             <span>Abbrechen</span>
           </button>
-        </div>
-      )}
-
-      {scanMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{scanMessage}</span>
-        </div>
-      )}
-
-      {scanError && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-          {scanError}
         </div>
       )}
 

@@ -161,8 +161,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   );
 
   const [saving, setSaving] = useState(false);
-  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
-  const [errorFeedback, setErrorFeedback] = useState<string | null>(null);
 
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -187,8 +185,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     setStampOnQuittung(settings.behavior.stampOnQuittung);
     setAutoRenameDoneFiles(settings.behavior.autoRenameDoneFiles);
     setStartMaximized(settings.behavior.startMaximized ?? false);
-    setSaveFeedback(null);
-    setErrorFeedback(null);
   }, [settings]);
 
   // Synchronisiere nur unveränderte Felder bei externen Updates (z. B. Unterschrift-Upload),
@@ -312,8 +308,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const saveSettings = useCallback(async (): Promise<boolean> => {
     if (!isDesktop) return false;
     setSaving(true);
-    setSaveFeedback(null);
-    setErrorFeedback(null);
 
     try {
       const updated = await updateAppSettings({
@@ -346,13 +340,11 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
       prevSettingsRef.current = updated;
       setApiKeyInput('');
       await onSettingsUpdated(updated);
-      setSaveFeedback('Einstellungen wurden lokal gespeichert.');
       toast.success('Einstellungen wurden lokal gespeichert.');
       return true;
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Einstellungen konnten nicht gespeichert werden.';
-      setErrorFeedback(msg);
       toast.error(msg);
       return false;
     } finally {
@@ -417,18 +409,15 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   };
 
   const handlePickSignature = async () => {
-    setErrorFeedback(null);
     try {
       const updated = await pickSignaturePng();
       if (updated) {
         await onSettingsUpdated(updated);
-        setSaveFeedback('Unterschrift-PNG gespeichert.');
         toast.success('Unterschrift-PNG gespeichert.');
       }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unterschrift konnte nicht geladen werden.';
-      setErrorFeedback(msg);
       toast.error(msg);
     }
   };
@@ -436,7 +425,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
   const handleRemoveSignature = async () => {
     const updated = await removeSignaturePng();
     await onSettingsUpdated(updated);
-    setSaveFeedback('Unterschrift wurde entfernt.');
     toast.info('Unterschrift wurde entfernt.');
   };
 
@@ -445,7 +433,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
     await onSettingsUpdated(updated);
     setApiKeyInput('');
     setAiTestResult(null);
-    setSaveFeedback('Gespeicherter API-Key wurde entfernt.');
     toast.info('Gespeicherter API-Key wurde entfernt.');
   };
 
@@ -526,19 +513,6 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           Im Browser-Vorschaumodus können Einstellungen nicht dauerhaft auf die Festplatte
           geschrieben werden. Bitte nutze die Electron Desktop-App.
-        </div>
-      )}
-
-      {saveFeedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{saveFeedback}</span>
-        </div>
-      )}
-
-      {errorFeedback && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-          {errorFeedback}
         </div>
       )}
 
@@ -946,7 +920,7 @@ export const SettingsView = forwardRef<SettingsViewHandle, SettingsViewProps>(
         <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3 dark:border-slate-800">
           <Sliders className="h-5 w-5 text-brand-600" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Stempel- & Export-Verhalten
+            Allgemeines Verhalten
           </h3>
         </div>
 

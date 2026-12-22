@@ -744,7 +744,6 @@ export default function App() {
               billingHistory={billingHistory}
               onUndoBilling={handleUndoBilling}
               onOpenProjectYear={handleOpenProjectYear}
-              onGoToDashboard={() => handleSelectNav('dashboard')}
               onPreviewReceipt={setPreviewReceipt}
               onStartBillingSession={setActiveBillingSession}
               onRefreshWorkspace={() => refreshWorkspace(settings.rootDir)}

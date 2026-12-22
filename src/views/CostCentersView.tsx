@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { CategoryName, CostCenterEntry } from '../types/accounting';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
+import { useToast } from '../components/common/ToastContext';
 
 interface CostCentersViewProps {
   rootDir: string;
@@ -37,6 +38,7 @@ export function CostCentersView({
   categories,
   onSaveEntries,
 }: CostCentersViewProps) {
+  const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -50,8 +52,6 @@ export function CostCentersView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<CostCenterEntry | null>(null);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(categories.length > 0 ? categories : DEFAULT_CATEGORIES);
@@ -87,13 +87,11 @@ export function CostCentersView({
     const year = newYear.trim();
     const category = newCategory.trim() || 'Freizeiten';
     if (!projectName || !costCenter || !/^\d{4}$/.test(year)) {
-      setError('Bitte Jahr (4-stellig), Freizeit-/Projektname und Kostenstelle angeben.');
+      toast.warning('Bitte Jahr (4-stellig), Freizeit-/Projektname und Kostenstelle angeben.');
       return;
     }
 
     setBusy(true);
-    setError(null);
-    setFeedback(null);
     try {
       const nowIso = new Date().toISOString();
       const existingIdx = entries.findIndex(
@@ -125,9 +123,9 @@ export function CostCentersView({
       setNewProjectName('');
       setNewCostCenter('');
       setNewNotes('');
-      setFeedback('Kostenstelle gespeichert und in .kostenstellen.json synchronisiert.');
+      toast.success('Kostenstelle gespeichert und in .kostenstellen.json synchronisiert.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kostenstelle konnte nicht gespeichert werden.');
+      toast.error(err instanceof Error ? err.message : 'Kostenstelle konnte nicht gespeichert werden.');
     } finally {
       setBusy(false);
     }
@@ -136,12 +134,10 @@ export function CostCentersView({
   const handleSaveEdit = async () => {
     if (!editDraft) return;
     if (!editDraft.projectName.trim() || !editDraft.costCenter.trim() || !editDraft.year.trim()) {
-      setError('Jahr, Name und Kostenstelle dürfen nicht leer sein.');
+      toast.warning('Jahr, Name und Kostenstelle dürfen nicht leer sein.');
       return;
     }
     setBusy(true);
-    setError(null);
-    setFeedback(null);
     try {
       const next = entries.map((item) =>
         item.id === editDraft.id
@@ -159,9 +155,9 @@ export function CostCentersView({
       await onSaveEntries(next);
       setEditingId(null);
       setEditDraft(null);
-      setFeedback('Eintrag aktualisiert.');
+      toast.success('Eintrag aktualisiert.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eintrag konnte nicht aktualisiert werden.');
+      toast.error(err instanceof Error ? err.message : 'Eintrag konnte nicht aktualisiert werden.');
     } finally {
       setBusy(false);
     }
@@ -169,13 +165,11 @@ export function CostCentersView({
 
   const handleDeleteEntry = async (id: string) => {
     setBusy(true);
-    setError(null);
-    setFeedback(null);
     try {
       await onSaveEntries(entries.filter((e) => e.id !== id));
-      setFeedback('Eintrag aus .kostenstellen.json entfernt.');
+      toast.info('Eintrag aus .kostenstellen.json entfernt.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eintrag konnte nicht gelöscht werden.');
+      toast.error(err instanceof Error ? err.message : 'Eintrag konnte nicht gelöscht werden.');
     } finally {
       setBusy(false);
     }
@@ -240,18 +234,6 @@ export function CostCentersView({
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           Lege zuerst einen Hauptordner in den Einstellungen fest, damit die Datei{' '}
           <code>.kostenstellen.json</code> dort gespeichert werden kann.
-        </div>
-      )}
-
-      {feedback && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          {feedback}
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-          {error}
         </div>
       )}
 

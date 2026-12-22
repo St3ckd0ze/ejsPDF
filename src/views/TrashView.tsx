@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileText, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
+import { FileText, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
 import type { TrashItem } from '../types/accounting';
 import {
   emptyAppTrash,
@@ -8,6 +8,7 @@ import {
 } from '../services/accountingBridge';
 import { formatBytes, formatDateShort } from '../services/documentSorting';
 import { openFolderInExplorer } from '../services/fileSystemBridge';
+import { useToast } from '../components/common/ToastContext';
 
 interface TrashViewProps {
   items: TrashItem[];
@@ -16,21 +17,18 @@ interface TrashViewProps {
 }
 
 export function TrashView({ items, rootDir, onRefreshAll }: TrashViewProps) {
+  const toast = useToast();
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const handleRestore = async (item: TrashItem) => {
     setBusyId(item.id);
-    setError(null);
-    setFeedback(null);
     try {
       await restoreAppTrashItem(item.id);
       await onRefreshAll();
-      setFeedback(`„${item.originalFileName}“ wurde wiederhergestellt.`);
+      toast.success(`„${item.originalFileName}“ wurde wiederhergestellt.`);
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof Error ? err.message : 'Datei konnte nicht wiederhergestellt werden.',
       );
     } finally {
@@ -40,14 +38,12 @@ export function TrashView({ items, rootDir, onRefreshAll }: TrashViewProps) {
 
   const handlePurge = async (item: TrashItem) => {
     setBusyId(item.id);
-    setError(null);
-    setFeedback(null);
     try {
       await purgeAppTrashItem(item.id);
       await onRefreshAll();
-      setFeedback(`„${item.originalFileName}“ wurde endgültig gelöscht.`);
+      toast.success(`„${item.originalFileName}“ wurde endgültig gelöscht.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Datei konnte nicht gelöscht werden.');
+      toast.error(err instanceof Error ? err.message : 'Datei konnte nicht gelöscht werden.');
     } finally {
       setBusyId(null);
     }
@@ -55,15 +51,13 @@ export function TrashView({ items, rootDir, onRefreshAll }: TrashViewProps) {
 
   const handleEmptyAll = async () => {
     setBusyId('ALL');
-    setError(null);
-    setFeedback(null);
     try {
       const removedCount = await emptyAppTrash();
       setConfirmEmpty(false);
       await onRefreshAll();
-      setFeedback(`Papierkorb geleert (${removedCount} Datei(en) endgültig entfernt).`);
+      toast.success(`Papierkorb geleert (${removedCount} Datei(en) endgültig entfernt).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Papierkorb konnte nicht geleert werden.');
+      toast.error(err instanceof Error ? err.message : 'Papierkorb konnte nicht geleert werden.');
     } finally {
       setBusyId(null);
     }
@@ -137,20 +131,6 @@ export function TrashView({ items, rootDir, onRefreshAll }: TrashViewProps) {
           </div>
         )}
       </div>
-
-      {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 p-14 text-center dark:border-slate-800 dark:bg-slate-900/50">
